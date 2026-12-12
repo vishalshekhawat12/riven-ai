@@ -53,7 +53,7 @@
             <div class="field"><label class="sr-only" for="studentEmail">Email address</label><input class="auth-input" id="studentEmail" name="email" type="email" placeholder=" " autocomplete="email" required><span class="floating-label">College email address</span><span class="field-error" id="emailError"></span></div>
             <div class="field password-field"><label class="sr-only" for="studentPassword">Password</label><input class="auth-input" id="studentPassword" name="password" type="password" placeholder=" " autocomplete="new-password" minlength="8" required><span class="floating-label">Create a password</span><button class="password-toggle" type="button" data-password-toggle="studentPassword" aria-label="Show password">Show</button><div class="password-strength" aria-live="polite"><span class="strength-track"><i></i><i></i><i></i><i></i></span><span id="strengthLabel">Use 8+ characters</span></div></div>
             <div class="login-options hidden" id="loginOptions"><label class="remember-option"><input id="rememberMe" type="checkbox"><span>Remember me</span></label><button type="button" class="auth-inline-button" id="forgotPassword">Forgot password?</button></div>
-            <p class="local-auth-note hidden" id="localAuthNote">Local workspace only — passwords aren't stored or verified.</p>
+            <p class="local-auth-note hidden" id="localAuthNote">Sign in with the email and password used for your Riven account.</p>
           </section>
           <section class="auth-step" data-step="2" aria-label="Education" inert>
             <p class="step-caption">A little context helps us tailor your practice.</p>
@@ -65,7 +65,7 @@
             <p class="step-caption">What are you aiming for? Pick all that fit.</p>
             <fieldset class="goal-fieldset"><legend>Target role</legend><div class="goal-chips"><label class="goal-chip"><input type="checkbox" name="goals" value="SDE"><span>SDE</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Data Analyst"><span>Data Analyst</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Core"><span>Core</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Product"><span>Product</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Other"><span>Other</span></label></div></fieldset>
             <div class="field"><label class="sr-only" for="targetCompanies">Target companies</label><input class="auth-input" id="targetCompanies" name="companies" placeholder=" " autocomplete="organization"><span class="floating-label">Dream companies <small>(optional)</small></span></div>
-            <label class="terms-option"><input id="termsAccepted" type="checkbox" required><span>I agree to continue with a local-only profile.</span></label>
+            <label class="terms-option"><input id="termsAccepted" type="checkbox" required><span>I agree to create a Riven account.</span></label>
             <div class="success-burst" id="successBurst" aria-hidden="true"><span>✓</span><i>✦</i><i>✧</i><i>✦</i></div>
           </section>
           <div class="auth-feedback" id="authError" role="alert" aria-live="polite"></div>

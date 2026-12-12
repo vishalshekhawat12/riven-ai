@@ -1,5 +1,51 @@
 'use strict';
-// Profile, resume text, settings, and attempts stay in this browser only.
+const API_BASE_URL = "http://localhost:5000/api";
+
+async function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const token = localStorage.getItem('riven_token');
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  } catch (error) {
+    throw new Error('Unable to connect to Riven. Check that the backend is running and try again.');
+  }
+
+  const responseText = await response.text();
+  let payload = {};
+  if (responseText) {
+    try {
+      payload = JSON.parse(responseText);
+    } catch (error) {
+      if (response.status === 401) {
+        localStorage.removeItem('riven_token');
+        showLoginScreen();
+      }
+      throw new Error('The server returned an invalid response. Please try again.');
+    }
+  }
+
+  if (response.status === 401) {
+    localStorage.removeItem('riven_token');
+    showLoginScreen();
+  }
+  if (!response.ok) {
+    const error = new Error(payload.message || 'The request could not be completed.');
+    error.status = response.status;
+    error.errors = payload.errors;
+    throw error;
+  }
+  return payload;
+}
+
+// Practice data stays in this browser; account authentication uses the API.
 // Copy legacy browser data once, without leaving the old brand in the source.
 const legacyPrefix=['dri','shti'].join('');
 for(const storage of [window.localStorage,window.sessionStorage]){
@@ -12,7 +58,10 @@ for(const storage of [window.localStorage,window.sessionStorage]){
   }
   storage.setItem('riven_storage_migrated','true');
 }
-const KEYS={profile:'riven_profile',attempts:'riven_attempts',resume:'riven_resume',active:'riven_active',ats:'riven_ats_result',mistakes:'riven_mistakes',challengeDays:'riven_daily_challenge_days'};
+localStorage.removeItem('riven_profile');
+localStorage.removeItem('riven_active');
+const KEYS={resume:'riven_resume',ats:'riven_ats_result',mistakes:'riven_mistakes',challengeDays:'riven_daily_challenge_days',badges:'riven_badges'};
+const DEFAULT_BADGES={firstDrive:false,fillerFreeAnswer:false};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 const escapeHTML=(value='')=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -267,7 +316,7 @@ const startupCSBank=[
       startup:{aptitude:startupAptitudeBank,cs:startupCSBank,dsa:DSA_BANKS.startup,interview:INTERVIEW_BANKS.startup}
     };
     const defaultBuilder={aptitude:{difficulty:'Medium',count:10,skip:false},cs:{difficulty:'Medium',count:10,skip:false},dsa:{difficulty:'Medium',count:10,skip:false},ai:{difficulty:'Medium',count:10,skip:false}};
-    let profile=read(KEYS.profile,null),attempts=read(KEYS.attempts,[]),resumeText=read(KEYS.resume,''),directSessionLength=read('riven_sessionLength',20),resumeFileLabel=read('riven_resumeFileLabel','No file selected'),view='overview',authMode='signup',attemptFilter='all',builder=read('riven_builder',defaultBuilder),run=null,timerInterval=null,chartInstance=null,mediaStream=null,speechRecognition=null,speechRecognitionStopping=false,interviewTimerInterval=null,track=read('riven_track','mnc'),directMode='standard',rapidFire=null,rapidTimerInterval=null,answerTimerInterval=null,answerTimerStartedAt=0,heroTypingTimer=null;
+    let profile=null,attempts=[],remoteAttempts=[],pendingAttemptSaves=[],practiceStats=null,badgeProgress={...DEFAULT_BADGES,...read(KEYS.badges,DEFAULT_BADGES)},attemptPage=1,attemptTotalPages=1,attemptsTotal=0,attemptsLoading=true,statsLoading=true,attemptLoadError='',statsLoadError='',attemptSaveState=null,resumeText=read(KEYS.resume,''),directSessionLength=read('riven_sessionLength',20),resumeFileLabel=read('riven_resumeFileLabel','No file selected'),view='overview',authMode='signup',attemptFilter='all',builder=read('riven_builder',defaultBuilder),run=null,timerInterval=null,chartInstance=null,mediaStream=null,speechRecognition=null,speechRecognitionStopping=false,interviewTimerInterval=null,track=read('riven_track','mnc'),directMode='standard',rapidFire=null,rapidTimerInterval=null,answerTimerInterval=null,answerTimerStartedAt=0,heroTypingTimer=null;
 let mistakes=read(KEYS.mistakes,[]),atsResult=read(KEYS.ats,null),dailyChallengeCompletions=read(KEYS.challengeDays,{}),atsDraft='',atsRole=atsResult?.role||'frontend',mistakeQuiz=null;
     track=track==='startup'?'startup':'mnc';
 const main=document.getElementById('mainContent');
@@ -281,7 +330,7 @@ function updateNavIndicator(){
   indicator.style.transform=`translateX(${active.offsetLeft}px)`;
 }
 function updateChrome(){
-  const loggedIn=Boolean(profile&&read(KEYS.active,false));
+  const loggedIn=Boolean(profile);
   document.getElementById('authView').classList.toggle('hidden',loggedIn);
   document.getElementById('appView').classList.toggle('hidden',!loggedIn);
   if(!loggedIn)return;
@@ -303,7 +352,7 @@ function observePageMotion(){
 function render(){
   if(answerTimerStartedAt)stopAnswerTimer();
   clearInterval(timerInterval);clearInterval(interviewTimerInterval);clearInterval(rapidTimerInterval);updateChrome();
-  if(!profile||!read(KEYS.active,false))return;
+  if(!profile)return;
   const page={overview:renderOverview,drive:renderBuilder,direct:renderDirect,resume:renderResumeATS,profile:renderProfile,player:renderPlayer,room:renderRoom}[view]||renderOverview;
   main.innerHTML=page();
   main.classList.remove('page-enter');
@@ -342,26 +391,253 @@ function setView(next){
 }
 function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
 function dateOrdinal(key){const [year,month,day]=key.split('-').map(Number);return Math.floor(Date.UTC(year,month-1,day)/86400000)}
-function practiceStreak(){
-  const days=new Set(attempts.map(item=>{const date=new Date(item.timestamp||'');return Number.isNaN(date.getTime())?null:localDateKey(date)}).filter(Boolean));
-  for(const [date,result] of Object.entries(dailyChallengeCompletions))if(result?.done)days.add(date);
-  const cursor=new Date(),today=localDateKey(cursor);
-  if(!days.has(today))cursor.setDate(cursor.getDate()-1);
-  let streak=0;
-  while(days.has(localDateKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1)}
-  return streak;
-}
+const ATTEMPT_ROUND_KEYS={aptitude:'aptitude',cs:'core',dsa:'dsa',ai:'interview',rapidFire:'interview'};
+const ATTEMPT_LOCAL_KEYS={aptitude:'aptitude',core:'cs',dsa:'dsa',interview:'ai'};
+const ATTEMPT_PAGE_SIZE=10;
+function practiceStreak(){return Number(practiceStats?.currentStreak)||0}
 function roundHistory(){
-  const totals=new Map();
-  for(const attempt of attempts){
-    for(const [id,row] of Object.entries(attempt.rounds||{})){
-      if(id==='rapidFire'||!Number.isFinite(Number(row?.percent)))continue;
-      const title=row.title||roundInfoForTrack(attempt.track)[id]?.title||id;
-      const current=totals.get(title)||{title,total:0,count:0};
-      current.total+=Number(row.percent);current.count++;totals.set(title,current);
+  return (practiceStats?.roundAverages||[]).map(item=>{
+    const localKey=ATTEMPT_LOCAL_KEYS[item.key]||item.key;
+    return {...item,title:roundInfoForTrack('mnc')[localKey]?.title||item.key,percent:Number(item.averageScore)||0};
+  }).sort((a,b)=>b.percent-a.percent);
+}
+function fromApiAttempt(attempt){
+  const trackName=attempt.track==='startup'?'startup':'mnc';
+  const weights=activeRoundWeights(trackName,(attempt.rounds||[]).filter(round=>!round.skipped).map(round=>ATTEMPT_LOCAL_KEYS[round.key]));
+  const rounds=Object.fromEntries((attempt.rounds||[]).map(round=>{
+    const key=ATTEMPT_LOCAL_KEYS[round.key]||round.key;
+    return [key,{
+      title:roundInfoForTrack(trackName)[key]?.title||key,
+      score:round.correct,
+      max:round.questionCount,
+      percent:Number(round.score)||0,
+      effectiveWeight:weights[key]||0,
+      skipped:round.skipped===true
+    }];
+  }));
+  const timestamp=attempt.createdAt||attempt.timestamp||new Date().toISOString();
+  const type=attempt.type==='rapidfire'?'Rapid Fire':attempt.type==='drive'?'Full placement drive':'Direct interview';
+  return {
+    id:String(attempt.id||attempt._id||Date.now()),
+    apiId:String(attempt.id||attempt._id||''),
+    type:attempt.type,
+    label:type,
+    track:trackName,
+    percent:Number(attempt.overallScore)||0,
+    analysisScore:Number.isFinite(attempt.speech?.clarityScore)?attempt.speech.clarityScore:undefined,
+    fillerFreeAnswers:0,
+    rounds,
+    timestamp,
+    dateLabel:new Date(timestamp).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),
+    saveStatus:'saved'
+  };
+}
+function sortVisibleAttempts(){
+  const byId=new Map();
+  for(const attempt of [...pendingAttemptSaves,...remoteAttempts])byId.set(String(attempt.id),attempt);
+  attempts=[...byId.values()].sort((a,b)=>new Date(b.timestamp||0)-new Date(a.timestamp||0));
+}
+function setPracticeLoadingStats(loading){
+  statsLoading=loading;
+  if(view==='overview')render();
+}
+async function refreshPracticeData({quiet=false}={}){
+  if(!profile||!localStorage.getItem('riven_token'))return;
+  attemptsLoading=true;statsLoading=true;attemptLoadError='';statsLoadError='';
+  if(!quiet&&view==='overview')render();
+  try{
+    const tzOffset=new Date().getTimezoneOffset()*-1;
+    const [listResponse,statsResponse]=await Promise.all([
+      apiFetch(`/attempts?page=1&limit=${ATTEMPT_PAGE_SIZE}`),
+      apiFetch(`/attempts/stats?tzOffset=${tzOffset}`)
+    ]);
+    remoteAttempts=(listResponse.attempts||[]).map(fromApiAttempt);
+    attemptPage=Number(listResponse.page)||1;
+    attemptTotalPages=Number(listResponse.totalPages)||0;
+    attemptsTotal=Number(listResponse.total)||0;
+    practiceStats=statsResponse;
+  }catch(error){
+    attemptLoadError=error.message;
+    statsLoadError=error.message;
+    if(!quiet)showToast(`Could not load practice history: ${error.message}`);
+  }finally{
+    attemptsLoading=false;statsLoading=false;sortVisibleAttempts();
+    if(view==='overview'||view==='profile')render();
+  }
+}
+async function loadMoreAttempts(){
+  if(attemptsLoading||attemptPage>=attemptTotalPages)return;
+  attemptsLoading=true;attemptLoadError='';
+  if(view==='profile')render();
+  try{
+    const response=await apiFetch(`/attempts?page=${attemptPage+1}&limit=${ATTEMPT_PAGE_SIZE}`);
+    remoteAttempts.push(...(response.attempts||[]).map(fromApiAttempt));
+    attemptPage=Number(response.page)||attemptPage+1;
+    attemptTotalPages=Number(response.totalPages)||attemptTotalPages;
+    attemptsTotal=Number(response.total)||attemptsTotal;
+  }catch(error){
+    attemptLoadError=error.message;
+    showToast(`Could not load more attempts: ${error.message}`);
+  }finally{
+    attemptsLoading=false;sortVisibleAttempts();
+    if(view==='profile')render();
+  }
+}
+async function migratePracticeHistory(){
+  if(localStorage.getItem('riven_migrated')==='1')return;
+  const oldKeys=['riven_attempts','riven_history'];
+  const legacy=[];
+  for(const key of oldKeys){
+    const value=read(key,[]);
+    if(Array.isArray(value))legacy.push(...value);
+  }
+  legacy.forEach(item=>{
+    if(String(item.label||'').toLowerCase().includes('drive'))badgeProgress.firstDrive=true;
+    if(Number(item.fillerFreeAnswers)>0)badgeProgress.fillerFreeAnswer=true;
+  });
+  write(KEYS.badges,badgeProgress);
+  try{
+    if(legacy.length){
+      await apiFetch('/attempts/import',{method:'POST',body:JSON.stringify({attempts:legacy.slice(0,100)})});
+    }
+    oldKeys.forEach(key=>localStorage.removeItem(key));
+    localStorage.setItem('riven_migrated','1');
+  }catch(error){
+    showToast(`Practice history migration will retry next time: ${error.message}`);
+  }
+}
+function summarizeSpeech(answerGroups){
+  const answers=answerGroups.filter(answer=>answer?.text?.trim()).map(answer=>({...answer,analysis:answer.analysis||analyzeAnswer(answer)}));
+  if(!answers.length)return {};
+  const fillerByWord=Object.fromEntries(FILLER_WORDS.map(word=>[word,answers.reduce((sum,answer)=>sum+(Number(answer.analysis.fillerCounts?.[word])||0),0)]));
+  const fillerTotal=Object.values(fillerByWord).reduce((sum,value)=>sum+value,0);
+  const totalWords=answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0);
+  const totalSeconds=answers.reduce((sum,answer)=>sum+Math.max(1,Number(answer.elapsedSeconds)||30),0);
+  return {
+    fillerTotal,
+    fillerByWord,
+    fillerFreeAnswers:answers.filter(answer=>Number(answer.analysis.fillerCount)===0).length,
+    wpm:Math.round(totalWords/(totalSeconds/60)),
+    clarityScore:Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.score,0)/answers.length)
+  };
+}
+function buildAttemptPayload(sourceRun, typeOverride){
+  const sourceRounds=sourceRun.rounds||[];
+  const type=typeOverride||(sourceRun.mode==='drive'?'drive':'interview');
+  const rounds=sourceRounds.map(item=>{
+    const id=item.id,result=sourceRun.results[id]||{};
+    const roundKey=ATTEMPT_ROUND_KEYS[id];
+    let questionCount=Number(result.max)||0,correct=Number(result.score)||0;
+    if(id==='aptitude'||id==='cs')questionCount=item.data?.questions?.length||questionCount;
+    if(id==='dsa'){
+      questionCount=item.data?.tasks?.length||questionCount;
+      correct=(item.data?.assessments||[]).filter(score=>Number(score)>=100).length;
+    }
+    if(id==='ai'){
+      questionCount=item.data?.answers?.length||questionCount||1;
+      correct=(item.data?.answers||[]).filter(answer=>(answer?.text||'').trim().length>=45).length;
+    }
+    const durationSec=id==='aptitude'||id==='cs'
+      ?Math.max(0,(Number(item.config.count)||questionCount)*60-(Number(item.data?.seconds)||0))
+      :id==='dsa'?questionCount*300
+        :Math.max(0,(Number(sourceRun.sessionLength)||0)*60-(Number(sourceRun.sessionSeconds)||0));
+    return {key:roundKey,skipped:false,difficulty:item.config?.difficulty||'',questionCount:Math.max(1,questionCount),correct:Math.max(0,Math.min(questionCount,correct)),durationSec};
+  });
+  if(type==='drive'){
+    const included=new Set(sourceRounds.map(item=>ATTEMPT_ROUND_KEYS[item.id]));
+    for(const [id,config] of Object.entries(builder)){
+      const key=ATTEMPT_ROUND_KEYS[id];
+      if(config.skip&&!included.has(key))rounds.push({key,skipped:true,difficulty:config.difficulty||'',questionCount:0,correct:0,durationSec:0});
     }
   }
-  return [...totals.values()].map(item=>({...item,percent:item.total/item.count})).sort((a,b)=>b.percent-a.percent);
+  let answerGroups=[];
+  if(type==='rapidfire')answerGroups=rapidFire?.answers||[];
+  else answerGroups=sourceRounds.filter(item=>item.id==='ai').flatMap(item=>item.data?.answers||[]);
+  const speech=summarizeSpeech(answerGroups);
+  const {fillerFreeAnswers:localFillerFreeAnswers,...speechPayload}=speech;
+  const star=answerGroups.filter(answer=>answer?.text?.trim()).reduce((result,answer)=>{
+    const signals=answer.analysis?.star||analyzeAnswer(answer).star;
+    for(const key of ['Situation','Task','Action','Result'])result[key.toLowerCase()]=result[key.toLowerCase()]||Boolean(signals[key]);
+    return result;
+  },{situation:false,task:false,action:false,result:false});
+  const resultRows=sourceRun.results||{};
+  const feedback=Object.keys(resultRows).length?scoreSummary({
+    rounds:Object.fromEntries(Object.entries(resultRows).map(([key,row])=>[key,{...row,skipped:false}]))
+  }):null;
+  return {
+    type,
+    track:sourceRun.track==='startup'?'startup':'mnc',
+    rounds,
+    localFillerFreeAnswers:localFillerFreeAnswers||0,
+    ...(Number.isFinite(speechPayload.clarityScore)?{speech:speechPayload}:{}),
+    ...(answerGroups.length?{star}:{}),
+    ...(feedback?{feedback:{strengths:[feedback.strong].filter(Boolean),improvements:[feedback.growth,feedback.tip].filter(Boolean)}}:{})
+  };
+}
+function clientOverallScore(payload){
+  const scored=payload.rounds.filter(round=>!round.skipped);
+  const weights=activeRoundWeights(payload.track,scored.map(round=>ATTEMPT_LOCAL_KEYS[round.key]));
+  const weightTotal=scored.reduce((sum,round)=>sum+(weights[ATTEMPT_LOCAL_KEYS[round.key]]||0),0);
+  return weightTotal?scored.reduce((sum,round)=>sum+(round.questionCount?round.correct/round.questionCount*100:0)*(weights[ATTEMPT_LOCAL_KEYS[round.key]]||0),0)/weightTotal:0;
+}
+function recordLocalBadgeProgress(payload,fillerFreeAnswers){
+  if(payload.type==='drive')badgeProgress.firstDrive=true;
+  if(fillerFreeAnswers>0)badgeProgress.fillerFreeAnswer=true;
+  write(KEYS.badges,badgeProgress);
+}
+function setAttemptSaveState(state){
+  attemptSaveState=state;
+  if(view==='profile'||view==='player'||view==='direct')render();
+}
+async function persistAttempt(payload,{existingRecord=null,returnToProfile=false}={}){
+  const fillerFreeAnswers=Number(payload.localFillerFreeAnswers)||0;
+  delete payload.localFillerFreeAnswers;
+  recordLocalBadgeProgress(payload,fillerFreeAnswers);
+  const localId=existingRecord?.id||`pending-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+  let record=existingRecord;
+  if(!record){
+    const timestamp=new Date().toISOString();
+    record={...fromApiAttempt({
+      id:localId,type:payload.type,track:payload.track,rounds:payload.rounds.map(round=>({...round,score:round.questionCount?round.correct/round.questionCount*100:0})),
+      overallScore:clientOverallScore(payload),
+      speech:payload.speech,createdAt:timestamp
+    }),id:localId,apiId:'',pending:true,saveStatus:'saving',payload,fillerFreeAnswers};
+    pendingAttemptSaves.unshift(record);
+  }else{record.saveStatus='saving';record.payload=payload}
+  attemptSaveState={id:localId,status:'saving',error:''};
+  sortVisibleAttempts();
+  if(returnToProfile)setView('profile');else if(view==='player'||view==='direct')render();
+  try{
+    const response=await apiFetch('/attempts',{method:'POST',body:JSON.stringify(payload)});
+    pendingAttemptSaves=pendingAttemptSaves.filter(item=>item.id!==localId);
+    attemptSaveState={id:String(response.attempt.id||response.attempt._id),status:'saved',error:''};
+    if(rapidFire?.attemptId===localId)rapidFire.attemptId=attemptSaveState.id;
+    showToast('Practice attempt saved.');
+    await refreshPracticeData({quiet:true});
+    if(returnToProfile&&view!=='profile')setView('profile');
+    else if(view==='direct')render();
+  }catch(error){
+    record.saveStatus='failed';
+    attemptSaveState={id:localId,status:'failed',error:error.message};
+    showToast(`Could not save your scorecard: ${error.message}`);
+    sortVisibleAttempts();
+    if(view==='profile'||view==='player'||view==='direct')render();
+  }
+}
+async function retryAttemptSave(localId){
+  const record=pendingAttemptSaves.find(item=>item.id===localId);
+  if(!record)return;
+  await persistAttempt(record.payload,{existingRecord:record});
+}
+async function deletePracticeAttempt(id){
+  try{
+    await apiFetch(`/attempts/${encodeURIComponent(id)}`,{method:'DELETE'});
+    remoteAttempts=remoteAttempts.filter(item=>item.apiId!==id);
+    showToast('Attempt deleted.');
+    await refreshPracticeData({quiet:true});
+  }catch(error){
+    showToast(`Could not delete attempt: ${error.message}`);
+  }
 }
 function dailyChallengeForToday(){
   const date=localDateKey(),saved=dailyChallengeCompletions[date];
@@ -388,6 +664,8 @@ function renderOverview(){
   const scoredRounds=roundHistory();
   const strongest=scoredRounds[0],growth=scoredRounds[scoredRounds.length-1];
   const streak=practiceStreak();
+  const sessions=Number(practiceStats?.sessions)||0;
+  const metricLoading=statsLoading&&!practiceStats;
   const activity=attempts.slice(0,4).map((item,index)=>`<article class="activity-item reveal" style="--reveal-index:${index}"><span class="activity-marker">${index===0?'✳':'◌'}</span><div><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(item.dateLabel||'Practice session')}</small></div><b>${Math.round(item.percent)}%</b></article>`).join('');
   const recommendation=last?scoreSummary(last).growth:'Start with a full drive to see which rounds feel strongest.';
   return `<section class="stage-hero reveal">
@@ -398,15 +676,16 @@ function renderOverview(){
       <div class="overview-next-chip"><span>↗</span><div><small>NEXT UP</small><strong>System Design round</strong></div><b>12 min</b></div>
     </div>
   </section>
+  ${statsLoadError?`<p class="save-status error" role="status">Could not load your practice statistics: ${escapeHTML(statsLoadError)}</p>`:''}
   <section class="overview-stats" aria-label="Practice at a glance">
-    <article class="stat-card glass-card reveal"><span class="stat-icon iris-stat" aria-hidden="true"></span><span class="stat-label">PRACTICE STREAK</span><strong><span data-count="${streak}">${streak}</span><small> ${streak===1?'day':'days'}</small></strong><p>${streak?'Keep the rhythm going.':'Begin your streak today.'}</p></article>
-    <article class="stat-card glass-card reveal" style="--reveal-index:1"><span class="stat-icon">✳</span><span class="stat-label">SESSIONS DONE</span><strong><span data-count="${attempts.length}">${attempts.length}</span><small> ${attempts.length===1?'session':'sessions'}</small></strong><p>${attempts.length?'Every rep adds up.':'Your first one is waiting.'}</p></article>
-    <article class="stat-card glass-card reveal" style="--reveal-index:2"><span class="stat-icon stat-violet">↗</span><span class="stat-label">STRONGEST ROUND</span><strong class="stat-round">${strongest?escapeHTML(strongest.title):'—'}</strong><p>${strongest?`${Math.round(strongest.percent)}% · Keep building on it.`:'Your best is still ahead.'}</p></article>
-    <article class="stat-card glass-card reveal" style="--reveal-index:3"><span class="stat-icon stat-coral">◎</span><span class="stat-label">NEXT TO PRACTICE</span><strong class="stat-round">${growth?escapeHTML(growth.title):'Explore'}</strong><p>${growth?'A focused round can move the needle.':'Try a full drive to find your focus.'}</p></article>
+    <article class="stat-card glass-card reveal"><span class="stat-icon iris-stat" aria-hidden="true"></span><span class="stat-label">PRACTICE STREAK</span><strong>${metricLoading?'<span class="metric-skeleton" aria-label="Loading streak"></span>':`<span data-count="${streak}">${streak}</span><small> ${streak===1?'day':'days'}</small>`}</strong><p>${metricLoading?'Loading your practice stats…':streak?'Keep the rhythm going.':'Begin your streak today.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:1"><span class="stat-icon">✳</span><span class="stat-label">SESSIONS DONE</span><strong>${metricLoading?'<span class="metric-skeleton" aria-label="Loading sessions"></span>':`<span data-count="${sessions}">${sessions}</span><small> ${sessions===1?'session':'sessions'}</small>`}</strong><p>${metricLoading?'Loading your practice stats…':sessions?'Every rep adds up.':'Your first one is waiting.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:2"><span class="stat-icon stat-violet">↗</span><span class="stat-label">STRONGEST ROUND</span><strong class="stat-round">${metricLoading?'<span class="metric-skeleton" aria-label="Loading strongest round"></span>':strongest?escapeHTML(strongest.title):'—'}</strong><p>${metricLoading?'Loading your practice stats…':strongest?`${Math.round(strongest.percent)}% · Keep building on it.`:'Your best is still ahead.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:3"><span class="stat-icon stat-coral">◎</span><span class="stat-label">NEXT TO PRACTICE</span><strong class="stat-round">${metricLoading?'<span class="metric-skeleton" aria-label="Loading next round"></span>':growth?escapeHTML(growth.title):'Explore'}</strong><p>${metricLoading?'Loading your practice stats…':growth?'A focused round can move the needle.':'Try a full drive to find your focus.'}</p></article>
   </section>
   <section class="overview-lower">
     <article class="recommendation-card glass-card reveal"><div class="recommendation-top"><span class="eyebrow">ONE CLEAR NEXT STEP</span><span class="recommendation-spark">✳</span></div><div class="recommendation-score"><div class="score-orbit" style="--score-angle:${latestScore*3.6}deg"><span class="iris-core-dot"></span></div><div><h2>${last?'Build on your last rep.':'The stage is yours.'}</h2><p>${escapeHTML(recommendation)}</p></div></div><button class="btn btn-primary" data-action="${last?'start-interview':'start-full'}">${last?'Practice this round':'Start your first drive'} <span>↗</span></button></article>
-    <section class="activity-card glass-card reveal"><div class="section-heading"><div><span class="eyebrow">YOUR JOURNEY</span><h2>Recent activity</h2></div><button class="text-button" data-route="profile">View all <span>↗</span></button></div>${activity||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>Your story starts here.</h3><p>Complete a practice session and your progress will appear here.</p><button class="text-button" data-action="start-full">Take your first drive ↗</button></div>`}</section>
+    <section class="activity-card glass-card reveal"><div class="section-heading"><div><span class="eyebrow">YOUR JOURNEY</span><h2>Recent activity</h2></div><button class="text-button" data-route="profile">View all <span>↗</span></button></div>${attemptLoadError?`<p class="save-status error" role="status">Could not load recent attempts: ${escapeHTML(attemptLoadError)}</p>`:''}${attemptsLoading?'<div class="metric-skeleton wide" aria-label="Loading recent attempts"></div>':activity||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>Your story starts here.</h3><p>Complete a practice session and your progress will appear here.</p><button class="text-button" data-action="start-full">Take your first drive ↗</button></div>`}</section>
   </section>
   ${renderDailyChallenge()}
   <section class="mode-section reveal"><div class="section-heading"><div><span class="eyebrow">CHOOSE YOUR REHEARSAL</span><h2>Practice your way.</h2></div><span class="mode-section-note">Built for your next big yes.</span></div><div class="mode-grid">
@@ -442,7 +721,9 @@ function renderDirect(){
       const answers=rapidFire.answers.filter(answer=>answer?.text?.trim());
       const words=answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0);
       const average=answers.length?Math.round(words/answers.length):0;
-      return `<section class="studio-shell"><div class="direct-mode-heading"><div><span class="eyebrow">THE REHEARSAL · 02</span><h1>Rapid Fire <em>60 seconds.</em></h1></div>${controls}</div><article class="rapid-summary glass-card"><span class="eyebrow">YOUR RAPID FIRE SUMMARY</span><h2>One minute, well spent.</h2><div class="rapid-summary-stats"><div><strong>${answers.length}</strong><span>questions attempted</span></div><div><strong>${average}</strong><span>average words per answer</span></div><div><strong>${rapidFire.analysisScore||0}<small>/100</small></strong><span>clarity &amp; confidence</span></div></div><p>Your ${rapidFire.track==='mnc'?'MNC':'Startup'} Rapid Fire result has been saved to Attempt History.</p><button class="btn btn-primary" data-action="start-rapid-fire">Run it again <span>↗</span></button></article></section>`;
+      const saved=attemptSaveState?.id===rapidFire.attemptId;
+      const saveMessage=saved&&attemptSaveState.status==='saved'?'Saved to Attempt History.':saved&&attemptSaveState.status==='failed'?'Could not save this result.':saved&&attemptSaveState.status==='saving'?'Saving your result…':'Saving your result…';
+      return `<section class="studio-shell"><div class="direct-mode-heading"><div><span class="eyebrow">THE REHEARSAL · 02</span><h1>Rapid Fire <em>60 seconds.</em></h1></div>${controls}</div><article class="rapid-summary glass-card"><span class="eyebrow">YOUR RAPID FIRE SUMMARY</span><h2>One minute, well spent.</h2><div class="rapid-summary-stats"><div><strong>${answers.length}</strong><span>questions attempted</span></div><div><strong>${average}</strong><span>average words per answer</span></div><div><strong>${rapidFire.analysisScore||0}<small>/100</small></strong><span>clarity &amp; confidence</span></div></div><p>${saveMessage} · ${rapidFire.track==='mnc'?'MNC':'Startup'} track</p>${saved&&attemptSaveState.status==='failed'?`<button class="btn secondary" data-action="retry-attempt-save" data-id="${escapeHTML(rapidFire.attemptId)}">Retry saving</button>`:''}<button class="btn btn-primary" data-action="start-rapid-fire">Run it again <span>↗</span></button></article></section>`;
     }
     if(rapidFire?.started)return `<section class="studio-shell">${controls}${renderRapidFire()}</section>`;
     return `<section class="studio-shell"><div class="direct-mode-heading"><div><span class="eyebrow">THE REHEARSAL · 02</span><h1>One minute. <em>One question at a time.</em></h1><p>Answer by voice or text. Press Next—or Enter—to move straight on.</p></div>${controls}</div><article class="rapid-start-card glass-card"><span class="rapid-start-mark" aria-hidden="true"><svg class="riven-hero-mark" viewBox="0 0 32 32"><use href="#riven-monogram"></use></svg></span><div><span class="eyebrow">${track==='mnc'?'MNC TRACK':'STARTUP TRACK'} · 25+ QUESTIONS</span><h2>Ready for a focused sprint?</h2><p>Questions adapt to your selected track. Your answers stay on this device.</p></div><button class="btn btn-primary" data-action="start-rapid-fire">Start <span>↗</span></button></article></section>`;
@@ -532,10 +813,10 @@ function scoreSummary(attempt){
 }
 function achievementStates(streak){
   return [
-    {label:'First Drive',unlocked:attempts.some(item=>item.label?.toLowerCase().includes('drive'))},
+    {label:'First Drive',unlocked:Boolean(badgeProgress.firstDrive)},
     {label:'3-Day Streak',unlocked:streak>=3},
     {label:'7-Day Streak',unlocked:streak>=7},
-    {label:'Filler-Free Answer',unlocked:attempts.some(item=>Number(item.fillerFreeAnswers)>0)},
+    {label:'Filler-Free Answer',unlocked:Boolean(badgeProgress.fillerFreeAnswer)},
     {label:'ATS 80+',unlocked:Math.max(Number(atsResult?.bestScore)||0,Number(atsResult?.score)||0)>=80}
   ];
 }
@@ -548,19 +829,19 @@ function renderProfile(){
   const current=activeAttempt(),fullName=escapeHTML(profile.name);
   const streak=practiceStreak(),achievements=achievementStates(streak);
   const filteredAttempts=attempts.filter(item=>attemptFilter==='all'||(attemptFilter==='drive'?item.label.toLowerCase().includes('drive'):item.label.toLowerCase().includes('interview')||item.label.toLowerCase().includes('rapid fire')));
-  const history=filteredAttempts.map((item,index)=>`<article class="history-row reveal" style="--reveal-index:${index}"><span class="history-iris" aria-hidden="true"></span><div class="history-title"><div class="history-label-line"><strong>${escapeHTML(item.label)}</strong><span class="track-badge">${activeTrackLabel(item.track).toUpperCase()} TRACK</span></div><div class="date">${escapeHTML(item.dateLabel||'Practice session')} · ${Object.keys(item.rounds||{}).length} rounds${item.analysisScore!==undefined?` · Clarity ${Math.round(item.analysisScore)}/100`:''}</div></div><span class="score-badge">${Math.round(item.percent)}<small>%</small></span></article>`).join('');
+  const history=filteredAttempts.map((item,index)=>`<article class="history-row reveal" style="--reveal-index:${index}"><span class="history-iris" aria-hidden="true"></span><div class="history-title"><div class="history-label-line"><strong>${escapeHTML(item.label)}</strong><span class="track-badge">${activeTrackLabel(item.track).toUpperCase()} TRACK</span></div><div class="date">${escapeHTML(item.dateLabel||'Practice session')} · ${Object.keys(item.rounds||{}).length} rounds${item.analysisScore!==undefined?` · Clarity ${Math.round(item.analysisScore)}/100`:''}</div>${item.saveStatus==='saving'?'<span class="save-status">Saving…</span>':item.saveStatus==='failed'?`<span class="save-status error">Could not save · <button class="text-button" data-action="retry-attempt-save" data-id="${escapeHTML(item.id)}">Retry saving</button></span>`:''}</div><span class="score-badge">${Math.round(item.percent)}<small>%</small></span>${item.apiId?`<button class="text-button history-delete" data-action="delete-attempt" data-id="${escapeHTML(item.apiId)}" aria-label="Delete ${escapeHTML(item.label)}">Delete</button>`:''}</article>`).join('');
   const feedback=current?scoreSummary(current):null;
   const roundNames=current?Object.values(current.rounds).map(row=>escapeHTML(row.title)).join(' · '):'';
   const scoreWeights=current?Object.values(current.rounds).filter(row=>row.effectiveWeight!==undefined):[];
   return `<div class="page-heading profile-heading reveal"><div><span class="eyebrow">THE REHEARSAL · YOUR PROGRESS</span><h1>Your work, <em>in focus.</em></h1><p>A clear view of every rep you’ve put in—and what to practice next.</p></div><button class="btn secondary" data-action="print"><span aria-hidden="true">↓</span> Download scorecard</button></div>
   <div class="profile-grid">
-    <aside class="profile-card glass-card reveal"><div class="profile-card-top"><span class="profile-avatar">${escapeHTML(initials(profile.name))}</span><span class="profile-card-mark">RIVEN MEMBER</span></div><h2>${fullName}</h2><p class="email">${escapeHTML(profile.email)}</p><div class="profile-detail"><span>Degree</span><strong>${escapeHTML(profile.course||'Not added')}</strong></div><div class="profile-detail"><span>Branch</span><strong>${escapeHTML(profile.branch||'Not added')}</strong></div><div class="profile-detail"><span>Graduating</span><strong>${escapeHTML(profile.year||'—')}</strong></div><div class="profile-detail"><span>Sessions</span><strong>${attempts.length}</strong></div><div class="profile-detail"><span>Clarity &amp; confidence</span><strong>${current?.analysisScore!==undefined?`${Math.round(current.analysisScore)}/100`:'Not scored yet'}</strong></div><div class="profile-detail"><span>Last ATS score</span><strong>${atsResult?`${Math.round(atsResult.score)}/100 · ${escapeHTML(atsResult.roleLabel||'Resume')}`:'Not analyzed yet'}</strong></div><section class="achievement-section"><span class="stat-label">ACHIEVEMENTS</span><div class="achievement-list">${achievements.map(item=>`<span class="achievement-chip ${item.unlocked?'unlocked':'locked'}" aria-label="${escapeHTML(item.label)} ${item.unlocked?'unlocked':'locked'}">${item.unlocked?'✓':'🔒'} ${escapeHTML(item.label)}</span>`).join('')}</div></section>${profile.goals?.length?`<div class="profile-goals"><span class="stat-label">TARGET ROLES</span><div>${profile.goals.map(goal=>`<span class="chip">${escapeHTML(goal)}</span>`).join('')}</div></div>`:''}</aside>
+    <aside class="profile-card glass-card reveal"><div class="profile-card-top"><span class="profile-avatar">${escapeHTML(initials(profile.name))}</span><span class="profile-card-mark">RIVEN MEMBER</span></div><h2>${fullName}</h2><p class="email">${escapeHTML(profile.email)}</p><div class="profile-detail"><span>Degree</span><strong>${escapeHTML(profile.course||'Not added')}</strong></div><div class="profile-detail"><span>Branch</span><strong>${escapeHTML(profile.branch||'Not added')}</strong></div><div class="profile-detail"><span>Graduating</span><strong>${escapeHTML(profile.year||'—')}</strong></div><div class="profile-detail"><span>Sessions</span><strong>${Number(practiceStats?.sessions)||0}</strong></div><div class="profile-detail"><span>Clarity &amp; confidence</span><strong>${current?.analysisScore!==undefined?`${Math.round(current.analysisScore)}/100`:Number.isFinite(practiceStats?.avgClarity)?`${Math.round(practiceStats.avgClarity)}/100`:'Not scored yet'}</strong></div><div class="profile-detail"><span>Last ATS score</span><strong>${atsResult?`${Math.round(atsResult.score)}/100 · ${escapeHTML(atsResult.roleLabel||'Resume')}`:'Not analyzed yet'}</strong></div><section class="achievement-section"><span class="stat-label">ACHIEVEMENTS</span><div class="achievement-list">${achievements.map(item=>`<span class="achievement-chip ${item.unlocked?'unlocked':'locked'}" aria-label="${escapeHTML(item.label)} ${item.unlocked?'unlocked':'locked'}">${item.unlocked?'✓':'🔒'} ${escapeHTML(item.label)}</span>`).join('')}</div></section>${profile.goals?.length?`<div class="profile-goals"><span class="stat-label">TARGET ROLES</span><div>${profile.goals.map(goal=>`<span class="chip">${escapeHTML(goal)}</span>`).join('')}</div></div>`:''}</aside>
     <div class="profile-main">
-      <section class="result-panel glass-card reveal"><div class="section-heading"><div><span class="eyebrow">THE SCORECARD</span><h2>Round by round.</h2></div>${current?`<div class="scorecard-tags"><span class="track-badge">${activeTrackLabel(current.track).toUpperCase()} TRACK</span><span class="tag">${escapeHTML(current.dateLabel||'LATEST')}</span></div>`:''}</div><p class="result-caption">${current?`${escapeHTML(current.label)} · ${roundNames}`:'Your practice picture will come into focus after your first session.'}</p>${current?`${scoreWeights.length?`<div class="scorecard-round-weights">${scoreWeights.map(row=>`<span>${escapeHTML(row.title)} · ${Math.round(row.effectiveWeight)}% weight</span>`).join('')}</div>`:''}<div class="chart-wrap"><canvas id="scoreChart" aria-label="Round-wise score chart"></canvas></div>`:`<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>Your first score is waiting.</h3><p>Complete a drive or interview to see your strengths take shape.</p><button class="btn btn-primary" data-route="drive">Take your first drive <span>↗</span></button></div>`}</section>
+      <section class="result-panel glass-card reveal"><div class="section-heading"><div><span class="eyebrow">THE SCORECARD</span><h2>Round by round.</h2></div>${current?`<div class="scorecard-tags"><span class="track-badge">${activeTrackLabel(current.track).toUpperCase()} TRACK</span><span class="tag">${escapeHTML(current.dateLabel||'LATEST')}</span></div>`:''}</div><p class="result-caption">${current?`${escapeHTML(current.label)} · ${roundNames}`:'Your practice picture will come into focus after your first session.'}</p>${current?`${scoreWeights.length?`<div class="scorecard-round-weights">${scoreWeights.map(row=>`<span>${escapeHTML(row.title)} · ${Math.round(row.effectiveWeight)}% weight</span>`).join('')}</div>`:''}${attemptSaveState?.status==='saving'?'<p class="save-status">Saving scorecard…</p>':attemptSaveState?.status==='saved'&&attemptSaveState.id===current.apiId?'<p class="save-status">Scorecard saved.</p>':''}<div class="chart-wrap"><canvas id="scoreChart" aria-label="Round-wise score chart"></canvas></div>`:`<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>Your first score is waiting.</h3><p>Complete a drive or interview to see your strengths take shape.</p><button class="btn btn-primary" data-route="drive">Take your first drive <span>↗</span></button></div>`}</section>
       ${feedback?`<section class="feedback-grid reveal"><article class="feedback-item"><span class="eyebrow">YOUR EDGE</span><p>${escapeHTML(feedback.strong)}</p></article><article class="feedback-item"><span class="eyebrow">NEXT FOCUS</span><p>${escapeHTML(feedback.growth)}</p></article><article class="feedback-item"><span class="eyebrow">A SMALL TIP</span><p>${escapeHTML(feedback.tip)}</p></article></section>`:''}
     </div>
   </div>
-  <section class="history glass-card reveal"><div class="history-head"><div><span class="eyebrow">EVERY REP COUNTS</span><h2>Attempt history</h2></div><span class="tag">${attempts.length} ${attempts.length===1?'session':'sessions'}</span></div><div class="history-filters" role="group" aria-label="Filter practice sessions">${[['all','All sessions'],['drive','Placement drives'],['interview','Interviews']].map(([value,label])=>`<button type="button" class="history-filter ${attemptFilter===value?'active':''}" data-action="filter-history" data-filter="${value}" aria-pressed="${attemptFilter===value}">${label}</button>`).join('')}</div><div class="history-list">${history||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>No sessions in this view.</h3><p>${attempts.length?'Try another filter to find a practice session.':'Your first practice session will appear here.'}</p>${attempts.length?'':'<button class="text-button" data-route="drive">Take your first drive ↗</button>'}</div>`}</div></section>
+  <section class="history glass-card reveal"><div class="history-head"><div><span class="eyebrow">EVERY REP COUNTS</span><h2>Attempt history</h2></div><span class="tag">${attemptsTotal} ${attemptsTotal===1?'session':'sessions'}</span></div><div class="history-filters" role="group" aria-label="Filter practice sessions">${[['all','All sessions'],['drive','Placement drives'],['interview','Interviews']].map(([value,label])=>`<button type="button" class="history-filter ${attemptFilter===value?'active':''}" data-action="filter-history" data-filter="${value}" aria-pressed="${attemptFilter===value}">${label}</button>`).join('')}</div><div class="history-list">${attemptsLoading&&!attempts.length?'<div class="metric-skeleton wide" aria-label="Loading attempts"></div>':history||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>No sessions in this view.</h3><p>${attemptsTotal?'Try another filter to find a practice session.':'Your first practice session will appear here.'}</p>${attemptsTotal?'':'<button class="text-button" data-route="drive">Take your first drive ↗</button>'}</div>`}</div>${attemptLoadError?`<p class="save-status error">Could not load history: ${escapeHTML(attemptLoadError)}</p>`:''}${attemptPage<attemptTotalPages?`<button class="btn secondary load-more-attempts" data-action="load-more-attempts" ${attemptsLoading?'disabled':''}>${attemptsLoading?'Loading…':'Load more'}</button>`:''}</section>
   ${renderMistakeNotebook()}
   <p class="print-only small-muted">Generated locally by Riven. Practice data is stored in this browser.</p>`;
 }
@@ -774,7 +1055,7 @@ function saveCurrentAnswer(){
   const context=currentAnswerContext(),box=document.getElementById('answerText');
   if(!context)return null;
   const prior=context.data.answers[context.position]||{};
-  const elapsedSeconds=stopAnswerTimer()||prior.elapsedSeconds||Math.max(1,Math.round((Date.now()-(context.data.questionStartedAt||Date.now()))/1000));
+  const elapsedSeconds=stopAnswerTimer()||prior.elapsedSeconds||30;
   const answer={...prior,text:(box?.value??prior.text??'').trim(),elapsedSeconds};
   answer.analysis=analyzeAnswer(answer);
   context.data.answers[context.position]=answer;
@@ -806,9 +1087,21 @@ function finishRapidFire(){
   rapidFire.started=false;rapidFire.finished=true;clearInterval(rapidTimerInterval);stopVoiceInput();
   const answers=rapidFire.answers.filter(answer=>answer?.text?.trim());
   rapidFire.analysisScore=answers.length?Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.score,0)/answers.length):0;
-  const now=new Date(),rounds={rapidFire:{title:'Rapid Fire',score:rapidFire.analysisScore,max:100,percent:rapidFire.analysisScore}};
-  attempts.unshift({id:Date.now(),label:'Rapid Fire',track:rapidFire.track,percent:rapidFire.analysisScore,analysisScore:rapidFire.analysisScore,fillerFreeAnswers:answers.filter(answer=>answer.analysis.fillerCount===0).length,questionsAttempted:answers.length,averageWords:answers.length?Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0)/answers.length):0,rounds,dateLabel:now.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),timestamp:now.toISOString()});
-  attempts=attempts.slice(0,50);write(KEYS.attempts,attempts);render();
+  const speech=summarizeSpeech(answers),{fillerFreeAnswers:localFillerFreeAnswers,...speechPayload}=speech,payload={
+    type:'rapidfire',track:rapidFire.track,
+    rounds:[{key:'interview',skipped:false,difficulty:'',questionCount:100,correct:rapidFire.analysisScore,durationSec:60}],
+    localFillerFreeAnswers:localFillerFreeAnswers||0,
+    ...(Number.isFinite(speechPayload.clarityScore)?{speech:speechPayload}:{})
+  };
+  persistAttempt(payload).then(()=>{
+    const saved=attempts.find(item=>item.apiId===attemptSaveState?.id)||attempts.find(item=>item.id===rapidFire.attemptId);
+    if(saved){saved.questionsAttempted=answers.length;saved.averageWords=answers.length?Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0)/answers.length):0;saved.fillerFreeAnswers=answers.filter(answer=>answer.analysis.fillerCount===0).length}
+    render();
+  });
+  rapidFire.attemptId=attemptSaveState?.id||attemptSaveState?.status==='saving'&&pendingAttemptSaves[0]?.id;
+  const pending=pendingAttemptSaves.find(item=>item.id===rapidFire.attemptId);
+  if(pending){pending.questionsAttempted=answers.length;pending.averageWords=answers.length?Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0)/answers.length):0;pending.fillerFreeAnswers=answers.filter(answer=>answer.analysis.fillerCount===0).length}
+  render();
 }
 function startHeroTypewriter(){
   clearTimeout(heroTypingTimer);
@@ -860,7 +1153,7 @@ function recordMistake(question,selectedIndex,roundId){
 function finishQuiz(){const item=currentRound(),data=item.data;data.questions.forEach((question,index)=>{if(data.answers[index]!==question.answer)recordMistake(question,data.answers[index],item.id)});const correct=data.questions.reduce((sum,question,index)=>sum+(data.answers[index]===question.answer?1:0),0);completeRound(item.id,correct,data.questions.length)}
 function completeRound(id,score,max){const activeWeights=activeRoundWeights(run.track,run.rounds.map(item=>item.id));run.results[id]={title:roundInfoForTrack(run.track)[id].title,score,max,percent:max?score/max*100:0,effectiveWeight:activeWeights[id]||0};run.index++;if(run.index>=run.rounds.length){run.finished=true;setView('player')}else setView('player')}
 function finishAI(){const item=currentRound(),answers=item.data.answers;const awarded=answers.reduce((score,answer)=>score+(answer?.text?.trim().length>=45?1:0),0);completeRound('ai',awarded,answers.length||1)}
-function saveAttempt(){stopVoiceInput();const rows=run.results||{};const percent=weightedRunScore(run);const scores=run.analysisScores||[];const analysisScore=scores.length?Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length):undefined;const fillerFreeAnswers=countFillerFreeAnswers(run);const now=new Date();const label=run.mode==='drive'?'Full placement drive':run.mode==='direct'?'Direct interview':'Interview practice';attempts.unshift({id:Date.now(),label,track:run.track,percent,analysisScore,fillerFreeAnswers,rounds:rows,dateLabel:now.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),timestamp:now.toISOString()});attempts=attempts.slice(0,50);write(KEYS.attempts,attempts);run=null;setView('profile');showToast('Scorecard saved on this device.')}
+function saveAttempt(){if(!run)return;stopVoiceInput();const payload=buildAttemptPayload(run);run=null;persistAttempt(payload,{returnToProfile:true})}
 function startInterviewClock(){if(!run||run.mode!=='direct'||run.sessionExpired)return;interviewTimerInterval=setInterval(()=>{run.sessionSeconds=Math.max(0,run.sessionSeconds-1);const timer=document.getElementById('roomTimer');if(timer)timer.textContent=formatTime(run.sessionSeconds);if(run.sessionSeconds===0){clearInterval(interviewTimerInterval);run.sessionExpired=true;if(view==='player'&&currentRound()?.id==='ai'){stopVoiceInput();currentRound().data.position=currentRound().data.questions.length;render()}showToast('Your interview time is up.')}} ,1000)}
 function stopVoiceInput({updateUI=false}={}){
   const recognition=speechRecognition;
@@ -1003,7 +1296,7 @@ function setAuthMode(mode){
   document.getElementById('authPrompt').textContent=isLogin?'New to Riven?':'Already have a workspace?';
   document.getElementById('authModeToggle').textContent=isLogin?'Create an account':'Log in';
   document.getElementById('googleLabel').textContent=isLogin?'Continue with Google':'Continue with Google';
-  document.getElementById('authTrust').innerHTML=isLogin?'<span aria-hidden="true">✦</span> Your progress is saved on this device.':'<span aria-hidden="true">✦</span> Free to start. No spam. <span class="trust-divider">·</span> Your progress stays on this device.';
+  document.getElementById('authTrust').innerHTML=isLogin?'<span aria-hidden="true">✦</span> Your practice data stays on this device.':'<span aria-hidden="true">✦</span> Free to start. No spam. <span class="trust-divider">·</span> Practice data stays on this device.';
   document.getElementById('stageCaption').classList.toggle('hidden',isLogin);
   document.getElementById('loginStageCard').classList.toggle('hidden',!isLogin);
   document.getElementById('authArt').classList.toggle('is-login',isLogin);
@@ -1040,17 +1333,66 @@ function validateAuthStep(){
     return false;
   }
   if(authMode==='signup'&&authStep===3&&!document.getElementById('termsAccepted').checked){
-    authError.textContent='Please agree to the terms to create your local profile.';
+    authError.textContent='Please agree to create your Riven account.';
     document.getElementById('termsAccepted').focus();
     return false;
   }
   return true;
 }
-function enterWorkspace(nextProfile){
-  profile=nextProfile;
-  write(KEYS.profile,profile);
-  write(KEYS.active,true);
+function toAppProfile(user){
+  return {
+    name:user.name,
+    email:user.email,
+    course:user.degree||'',
+    branch:user.branch||'',
+    year:user.graduationYear||'',
+    goals:Array.isArray(user.targetRoles)?user.targetRoles:[],
+    companies:''
+  };
+}
+async function enterWorkspace(user,token){
+  if(token)localStorage.setItem('riven_token',token);
+  profile=toAppProfile(user);
   setView('overview');
+  await migratePracticeHistory();
+  await refreshPracticeData({quiet:true});
+}
+function showLoginScreen(){
+  stopVoiceInput();
+  profile=null;
+  run=null;
+  setAuthMode('login');
+  setView('overview');
+}
+function setAuthLoading(loading,message=''){
+  authSubmit.classList.toggle('is-loading',loading);
+  authSubmit.disabled=loading;
+  if(loading)document.getElementById('submitLabel').textContent=message;
+  else renderAuthStep();
+}
+function showAuthError(error){
+  authError.textContent=error.errors?.[0]?.msg||error.message||'Something went wrong. Please try again.';
+  authForm.classList.add('has-error');
+}
+async function initializeAuth(){
+  if(!localStorage.getItem('riven_token')){
+    profile=null;
+    setAuthMode('signup');
+    updateChrome();
+    return;
+  }
+
+  setAuthLoading(true,'Checking account…');
+  try{
+    const response=await apiFetch('/auth/me');
+    setAuthLoading(false);
+    await enterWorkspace(response.user);
+  }catch(error){
+    profile=null;
+    setAuthMode('login');
+    updateChrome();
+    authError.textContent=error.status===401?'Your session has expired. Please log in again.':error.message;
+  }
 }
 for(const [id,choices] of Object.entries(authChoices)){
   const field=document.getElementById(id).closest('.field');
@@ -1143,9 +1485,9 @@ const colorScheme=window.matchMedia('(prefers-color-scheme: dark)');
 colorScheme.addEventListener?.('change',()=>{if(!localStorage.getItem('riven_authTheme'))updateThemeControls()});
 updateThemeControls();
 window.addEventListener('resize',updateNavIndicator);
-document.getElementById('googleAuth').addEventListener('click',()=>showToast('Google sign-in is not connected. Use your local workspace instead.'));
-document.getElementById('forgotPassword').addEventListener('click',()=>showToast('This local-only app does not store or reset passwords.'));
-authForm.addEventListener('submit',event=>{
+document.getElementById('googleAuth').addEventListener('click',()=>showToast('Google sign-in is not connected yet. Continue with email.'));
+document.getElementById('forgotPassword').addEventListener('click',()=>showToast('Password reset is not available yet.'));
+authForm.addEventListener('submit',async event=>{
   event.preventDefault();
   if(!validateAuthStep()){
     authForm.classList.add('has-error');
@@ -1153,17 +1495,18 @@ authForm.addEventListener('submit',event=>{
   }
   const form=new FormData(authForm),email=String(form.get('email')).trim();
   if(authMode==='login'){
-    const savedProfile=read(KEYS.profile,null);
-    if(!savedProfile||String(savedProfile.email||'').toLowerCase()!==email.toLowerCase()){
-      authError.textContent='No local workspace matches that email. Create an account on this device first.';
-      authForm.classList.add('has-error');
-      document.getElementById('studentEmail').focus();
-      return;
+    setAuthLoading(true,'Signing in…');
+    try{
+      const response=await apiFetch('/auth/login',{
+        method:'POST',
+        body:JSON.stringify({email,password:String(form.get('password'))})
+      });
+      await enterWorkspace(response.user,response.token);
+    }catch(error){
+      showAuthError(error);
+    }finally{
+      if(!profile)setAuthLoading(false);
     }
-    document.getElementById('authSubmit').classList.add('is-loading');
-    document.getElementById('authSubmit').disabled=true;
-    document.getElementById('submitLabel').textContent='Opening your workspace…';
-    setTimeout(()=>enterWorkspace(savedProfile),550);
     return;
   }
   if(authStep<3){
@@ -1172,26 +1515,35 @@ authForm.addEventListener('submit',event=>{
     document.querySelector(`[data-step="${authStep}"]`).querySelector('button.custom-select,input:not([type="hidden"]),button')?.focus();
     return;
   }
-  const goals=form.getAll('goals');
-  const newProfile={
+  const account={
     name:String(form.get('name')).trim(),
     email,
-    course:String(form.get('course')).trim(),
+    password:String(form.get('password')),
+    degree:String(form.get('course')).trim(),
     branch:String(form.get('branch')).trim(),
-    year:String(form.get('year')),
-    goals,
-    companies:String(form.get('companies')||'').trim()
+    graduationYear:String(form.get('year')),
+    targetRoles:form.getAll('goals')
   };
-  if([newProfile.name,newProfile.email,newProfile.course,newProfile.branch,newProfile.year].some(value=>!value)){
+  if([account.name,account.email,account.password,account.degree,account.branch,account.graduationYear].some(value=>!value)){
     authError.textContent='Please complete your name, email, degree, branch, and graduation year.';
     return;
   }
-  document.getElementById('authSubmit').classList.add('is-loading');
-  document.getElementById('authSubmit').disabled=true;
-  document.getElementById('successBurst').classList.add('celebrate');
-  document.getElementById('submitLabel').textContent='You’re all set!';
-  document.getElementById('submitLabel').insertAdjacentHTML('beforebegin','<span class="success-check" aria-hidden="true">✓</span>');
-  setTimeout(()=>enterWorkspace(newProfile),850);
+  setAuthLoading(true,'Creating account…');
+  try{
+    const response=await apiFetch('/auth/register',{
+      method:'POST',
+      body:JSON.stringify(account)
+    });
+    document.getElementById('successBurst').classList.add('celebrate');
+    document.getElementById('submitLabel').textContent='You’re all set!';
+    document.getElementById('submitLabel').insertAdjacentHTML('beforebegin','<span class="success-check" aria-hidden="true">✓</span>');
+    await new Promise(resolve=>setTimeout(resolve,450));
+    await enterWorkspace(response.user,response.token);
+  }catch(error){
+    showAuthError(error);
+  }finally{
+    if(!profile)setAuthLoading(false);
+  }
 });
 setAuthMode('signup');
 document.addEventListener('click',async event=>{
@@ -1202,7 +1554,7 @@ document.addEventListener('click',async event=>{
   if(!button)return;
   const action=button.dataset.action;
   switch(action){
-    case'logout':stopVoiceInput();write(KEYS.active,false);profile=read(KEYS.profile,null);run=null;setAuthMode('login');setView('overview');break;
+    case'logout':stopVoiceInput();localStorage.removeItem('riven_token');profile=null;run=null;setAuthMode('login');setView('overview');break;
     case'start-full':setView('drive');break;
     case'start-interview':beginInterviewOnly();break;
     case'set-track':{
@@ -1247,6 +1599,9 @@ document.addEventListener('click',async event=>{
     case'submit-dsa':{const data=currentRound().data;data.code=document.getElementById('codeEditor').value.trim();if(!data.code){showToast('Add a solution before submitting.');return}data.submitted=true;render();break}
     case'assess-dsa':currentRound().data.assessments[currentRound().data.position]=Number(button.dataset.value);render();break;
     case'filter-history':attemptFilter=button.dataset.filter;render();break;
+    case'load-more-attempts':loadMoreAttempts();break;
+    case'delete-attempt':if(confirm('Delete this saved attempt?'))deletePracticeAttempt(button.dataset.id);break;
+    case'retry-attempt-save':retryAttemptSave(button.dataset.id);break;
     case'finish-dsa':{
       const data=currentRound().data;
       if(data.position<data.tasks.length-1){data.position++;data.submitted=false;data.code='';render();break}
@@ -1327,5 +1682,5 @@ document.addEventListener('keydown',event=>{
   }
 });
 document.addEventListener('change',event=>{const target=event.target;if(target.matches('[data-config]')){const id=target.dataset.round,key=target.dataset.config;builder[id][key]=key==='count'?Number(target.value):target.value;write('riven_builder',builder);render()}if(target.id==='resumeFile')handleResumeFile(target.files?.[0]);if(target.id==='resumeText'){resumeText=target.value.slice(0,30000);write(KEYS.resume,resumeText)}if(target.id==='atsRole')atsRole=target.value});
-document.addEventListener('input',event=>{if(event.target.id==='resumeText'){resumeText=event.target.value.slice(0,30000);write(KEYS.resume,resumeText)}if(event.target.id==='atsResumeText')atsDraft=event.target.value.slice(0,30000);if(event.target.id==='answerText'){const context=currentAnswerContext();if(context){const answer=context.data.answers[context.position]||{};answer.text=event.target.value;if(answerTimerStartedAt)answer.elapsedSeconds=Math.max(1,Math.round((Date.now()-answerTimerStartedAt)/1000));else if(!answer.elapsedSeconds)answer.elapsedSeconds=Math.max(1,Math.round((Date.now()-(context.data.questionStartedAt||Date.now()))/1000));context.data.answers[context.position]=answer;updateAnswerAnalysisUI()}}if(event.target.id==='codeEditor'&&run&&currentRound()?.id==='dsa')currentRound().data.code=event.target.value});
-if(profile&&read(KEYS.active,false)){updateChrome();render()}else{document.getElementById('authView').classList.remove('hidden');document.getElementById('appView').classList.add('hidden')}
+document.addEventListener('input',event=>{if(event.target.id==='resumeText'){resumeText=event.target.value.slice(0,30000);write(KEYS.resume,resumeText)}if(event.target.id==='atsResumeText')atsDraft=event.target.value.slice(0,30000);if(event.target.id==='answerText'){const context=currentAnswerContext();if(context){const answer=context.data.answers[context.position]||{};answer.text=event.target.value;if(answerTimerStartedAt)answer.elapsedSeconds=Math.max(1,Math.round((Date.now()-answerTimerStartedAt)/1000));else if(!answer.elapsedSeconds)answer.elapsedSeconds=30;context.data.answers[context.position]=answer;updateAnswerAnalysisUI()}}if(event.target.id==='codeEditor'&&run&&currentRound()?.id==='dsa')currentRound().data.code=event.target.value});
+initializeAuth();

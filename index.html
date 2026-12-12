@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10101c">
-  <title>Drishti | Placement preparation</title>
+  <meta name="theme-color" content="#0B0B12">
+  <meta name="description" content="Riven helps you practice placement interviews with focused drills and honest feedback.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop stop-color='%235B5BFF'/%3E%3Cstop offset='.55' stop-color='%23FF6B35'/%3E%3Cstop offset='1' stop-color='%23ff3d38'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 27V5h13l6 6v4l-6 5H7m11 0 9 9' fill='none' stroke='url(%23g)' stroke-width='4.5' stroke-linejoin='miter'/%3E%3Ccircle cx='15' cy='12.5' r='1.8' fill='%23fff'/%3E%3C/svg%3E">
+  <title>Riven | Placement preparation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@1,9..144,500&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -12,10 +14,23 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
+  <svg class="icon-definitions" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="rivenMarkGradient" x1="0" y1="1" x2="1" y2="0">
+        <stop offset="0" stop-color="#5B5BFF"/>
+        <stop offset=".55" stop-color="#FF6B35"/>
+        <stop offset="1" stop-color="#ff3d38"/>
+      </linearGradient>
+    </defs>
+    <symbol id="riven-monogram" viewBox="0 0 32 32">
+      <path d="M7 27V5h13l6 6v4l-6 5H7m11 0 9 9" fill="none" stroke="url(#rivenMarkGradient)" stroke-width="5.2" stroke-linejoin="miter" stroke-linecap="square"/>
+      <circle cx="15" cy="12.5" r="1.8" fill="currentColor"/>
+    </symbol>
+  </svg>
   <section class="auth-wrap" id="authView">
     <main class="auth-panel">
       <div class="auth-topline">
-        <a class="auth-brand" href="#" aria-label="Drishti home"><span class="brand-mark">D</span><span>drishti</span></a>
+        <a class="auth-brand" href="#" aria-label="Riven AI home"><svg class="brand-mark brand-monogram" viewBox="0 0 32 32" aria-hidden="true"><use href="#riven-monogram"></use></svg><span>Riven</span><span class="brand-ai" aria-label="AI">AI</span></a>
         <button class="theme-toggle" id="themeToggle" data-theme-toggle type="button" aria-label="Switch color theme" title="Switch color theme"><span aria-hidden="true">☼</span></button>
       </div>
       <div class="auth-content">
@@ -63,11 +78,11 @@
         <p class="auth-switch"><span id="authPrompt">Already have a workspace?</span> <button type="button" id="authModeToggle">Log in</button></p>
       </div>
     </main>
-    <aside class="auth-art" id="authArt" aria-label="A preview of Drishti interview practice">
+    <aside class="auth-art" id="authArt" aria-label="A preview of Riven interview practice">
       <div class="art-glow art-glow-violet"></div><div class="art-glow art-glow-orange"></div><div class="art-grid"></div>
-      <div class="stage-head"><span class="stage-mark"><span></span></span><span>DRISHTI <i>STAGE 01 / 03</i></span><span class="stage-live"><b></b> LIVE PRACTICE</span></div>
-      <div class="iris-scene" aria-hidden="true"><div class="iris-ring ring-outer"></div><div class="iris-ring ring-middle"></div><div class="iris-ring ring-inner"></div><div class="iris-core"><span>D</span></div><div class="iris-spark spark-one"></div><div class="iris-spark spark-two"></div></div>
-      <div class="glass-card transcript-card"><div class="glass-card-top"><span class="mini-avatar">AI</span><span>MOCK INTERVIEW <i>•  LIVE</i></span><span class="audio-bars"><i></i><i></i><i></i><i></i></span></div><p>“Tell me about yourself<span class="typing-cursor">|</span>”</p><div class="transcript-meta"><span class="record-dot"></span> Your answer is taking shape</div></div>
+      <div class="stage-head"><span class="stage-mark"><span></span></span><span>RIVEN <i>STAGE 01 / 03</i></span><span class="stage-live"><b></b> LIVE PRACTICE</span></div>
+      <div class="iris-scene" aria-hidden="true"><div class="iris-ring ring-outer"></div><div class="iris-ring ring-middle"></div><div class="iris-ring ring-inner"></div><div class="iris-core"><svg class="riven-hero-mark" viewBox="0 0 32 32"><use href="#riven-monogram"></use></svg></div><div class="iris-spark spark-one"></div><div class="iris-spark spark-two"></div></div>
+      <div class="glass-card transcript-card"><div class="glass-card-top"><span class="mini-avatar">AI</span><span>MOCK INTERVIEW <i>•  LIVE</i></span><span class="audio-bars"><i></i><i></i><i></i><i></i></span></div><p>“<span id="authPreviewQuestion">Walk me through a project you're proud of.</span><span class="typing-cursor" aria-hidden="true"></span>”</p><div class="transcript-meta"><span class="record-dot"></span> Your answer is taking shape</div></div>
       <div class="glass-card readiness-card"><div class="readiness-ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30"></circle><circle class="readiness-progress" cx="36" cy="36" r="30"></circle></svg><span>82<small>%</small></span></div><div><span class="card-eyebrow">READINESS</span><strong>Looking sharp</strong><small>+12% this week</small></div></div>
       <div class="glass-card code-card"><div class="code-card-top"><span><i></i><i></i><i></i></span><b>solution.js</b><span>•••</span></div><pre><span class="code-purple">function</span> <span class="code-orange">findNext</span>(<span class="code-blue">path</span>) {<br>  <span class="code-purple">return</span> <span class="code-blue">confidence</span> + <span class="code-orange">practice</span>;<br>}<span class="code-caret">▍</span></pre></div>
       <div class="next-round-chip"><span>↗</span><span><small>NEXT UP</small>System Design round</span><b>12 min</b></div>
@@ -79,10 +94,10 @@
   <div id="appView" class="hidden">
     <header class="topbar">
       <div class="topbar-inner">
-        <a class="brand" href="#overview" data-route="overview" aria-label="Drishti overview"><svg class="header-eye-logo iris-logo" viewBox="0 0 32 28" aria-hidden="true"><path class="eye-upper" d="M2.5 14C6 6.8 10.7 3.3 16 3.3S26 6.8 29.5 14"/><path class="eye-lower" d="M2.5 14C6 21.2 10.7 24.7 16 24.7S26 21.2 29.5 14"/><circle cx="16" cy="14" r="3.5"/></svg><span>Drishti</span></a>
+        <a class="brand" href="#overview" data-route="overview" aria-label="Riven AI overview"><svg class="header-eye-logo brand-monogram" viewBox="0 0 32 32" aria-hidden="true"><use href="#riven-monogram"></use></svg><span>Riven</span><span class="brand-ai" aria-label="AI">AI</span></a>
         <nav class="nav-tabs" aria-label="Main navigation">
           <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
-          <button class="nav-tab" data-route="overview">Overview</button><button class="nav-tab" data-route="drive">Placement Drive</button><button class="nav-tab" data-route="direct">Direct Interview</button><button class="nav-tab" data-route="profile">Profile &amp; Results</button>
+          <button class="nav-tab" data-route="overview">Overview</button><button class="nav-tab" data-route="drive">Placement Drive</button><button class="nav-tab" data-route="direct">Direct Interview</button><button class="nav-tab" data-route="resume">Resume</button><button class="nav-tab" data-route="profile">Profile &amp; Results</button>
         </nav>
         <div class="user-tools">
           <button class="theme-toggle app-theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme" title="Switch color theme"><span aria-hidden="true">◐</span></button>

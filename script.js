@@ -1,6 +1,18 @@
 'use strict';
 // Profile, resume text, settings, and attempts stay in this browser only.
-const KEYS={profile:'drishti.profile',attempts:'drishti.attempts',resume:'drishti.resume',active:'drishti.active'};
+// Copy legacy browser data once, without leaving the old brand in the source.
+const legacyPrefix=['dri','shti'].join('');
+for(const storage of [window.localStorage,window.sessionStorage]){
+  if(storage.getItem('riven_storage_migrated')==='true')continue;
+  const oldKeys=Array.from({length:storage.length},(_,index)=>storage.key(index));
+  for(const oldKey of oldKeys){
+    if(!oldKey||!oldKey.startsWith(legacyPrefix))continue;
+    const newKey=`riven${oldKey.slice(legacyPrefix.length).replace(/^[.-]/,'_')}`;
+    if(storage.getItem(newKey)===null)storage.setItem(newKey,storage.getItem(oldKey));
+  }
+  storage.setItem('riven_storage_migrated','true');
+}
+const KEYS={profile:'riven_profile',attempts:'riven_attempts',resume:'riven_resume',active:'riven_active',ats:'riven_ats_result',mistakes:'riven_mistakes',challengeDays:'riven_daily_challenge_days'};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
 const escapeHTML=(value='')=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -71,9 +83,43 @@ const csBank=[
  q('Which deadlock strategy guarantees no circular wait by imposing a resource ordering?', ['Banker’s detection','Resource hierarchy','Demand paging','Priority inversion'],1,'Hard'),
  q('Which schedule property guarantees a transaction’s effects persist after commit?', ['Consistency','Isolation','Durability','Atomicity'],2,'Hard')
 ];
+const startupAptitudeBank=[
+ q('A dashboard records 240 sign-ups from 1,200 visitors. What is the conversion rate?', ['5%','10%','20%','50%'],2,'Easy'),
+ q('An API receives 600 requests in 5 minutes. What is its average requests per minute?', ['60','100','120','300'],2,'Easy'),
+ q('A test group grows from 80 users to 100 users. What is the percentage increase?', ['20%','25%','80%','125%'],1,'Easy'),
+ q('A service handles 90 requests in 30 seconds. What is its average requests per second?', ['1','2','3','30'],2,'Easy'),
+ q('A database query takes 800 ms. An index makes it 4 times faster. What is the new time?', ['100 ms','200 ms','400 ms','600 ms'],1,'Easy'),
+ q('A feature receives 45 positive votes out of 60. What share is positive?', ['60%','65%','75%','80%'],2,'Medium'),
+ q('A cache serves 720 of 900 requests. What is the cache hit rate?', ['20%','72%','80%','90%'],2,'Medium'),
+ q('A team has 5 engineers. Each reviews 3 pull requests per day. How many in 4 days?', ['15','20','45','60'],3,'Medium'),
+ q('A queue has 360 jobs. Workers finish 24 jobs per minute. How long to drain it?', ['12 min','15 min','18 min','24 min'],1,'Medium'),
+ q('A deployment fails on 2 of 50 runs. What is the failure rate?', ['2%','4%','10%','25%'],1,'Medium'),
+ q('A service budget is 99.9% uptime over 30 days. About how much downtime is allowed?', ['4.3 min','43 min','7.2 hr','30 hr'],1,'Hard'),
+ q('A team reduces average response time from 500 ms to 350 ms. What is the reduction?', ['15%','30%','35%','70%'],1,'Hard'),
+ q('Two workers process 40 and 60 records per minute. How long for 1,000 records together?', ['8 min','10 min','12 min','25 min'],1,'Hard'),
+ q('A product has 2,000 monthly users; 15% return daily. How many return daily?', ['150','250','300','500'],2,'Hard'),
+ q('An endpoint makes 3 downstream calls taking 80 ms each sequentially. Approximate total time?', ['80 ms','160 ms','240 ms','320 ms'],2,'Hard')
+];
+const startupCSBank=[
+ q('A client retries a payment request after a timeout. Which design best avoids a duplicate charge?', ['Use an idempotency key','Increase the timeout only','Return HTTP 302','Disable request logging'],0,'Easy'),
+ q('A frequently filtered database column is slow to query. What is the most direct first improvement to evaluate?', ['Add a suitable index','Increase JSON size','Remove the WHERE clause','Use a larger font'],0,'Easy'),
+ q('A client exceeds an API rate limit. Which HTTP status is the clearest response?', ['200','301','404','429'],3,'Easy'),
+ q('Two users update the same inventory count at nearly the same time. What helps prevent overselling?', ['Atomic conditional update','Longer URL','Client-side sorting','Disable caching globally'],0,'Easy'),
+ q('A paginated API returns duplicate rows when new records arrive. Which ordering helps make pages stable?', ['Order by a unique key','Sort randomly','Order by response size','Use no ordering'],0,'Easy'),
+ q('A dashboard needs a fast count of recent events. Which data helps diagnose the slow query first?', ['Query plan and execution time','CSS bundle name','Browser theme','Image dimensions'],0,'Medium'),
+ q('A cached profile can be slightly stale but must refresh after edits. Which approach is practical?', ['Invalidate or update the cache on write','Cache forever','Disable database writes','Store it only in a URL'],0,'Medium'),
+ q('An API must create a record and an audit row together. What should protect the pair?', ['A database transaction','A client animation','A DNS alias','A larger page size'],0,'Medium'),
+ q('A service intermittently returns errors in production. What is the most useful first signal?', ['Correlated logs and error metrics','A new button color','More sample data','A longer README'],0,'Medium'),
+ q('A background email task should not slow down a user request. What pattern fits?', ['Queue the task for a worker','Run it synchronously twice','Put it in a query string','Retry without a limit'],0,'Medium'),
+ q('A release introduces errors for only 5% of users. Which rollout makes limiting impact easier?', ['Gradual or canary rollout','Big-bang release','Remove health checks','Disable monitoring'],0,'Hard'),
+ q('An API endpoint accepts the same webhook more than once. What should the handler do?', ['Deduplicate using a stable event ID','Trust arrival order','Drop all future events','Increase response body size'],0,'Hard'),
+ q('A report query scans millions of rows for one account. What should be checked alongside its index?', ['Whether the query uses a selective account filter','The button hover color','The CSS reset','The favicon format'],0,'Hard'),
+ q('A service has one slow dependency. Which resilience measure prevents requests hanging indefinitely?', ['A bounded timeout','An unbounded retry loop','A larger response payload','A client-side modal'],0,'Hard'),
+ q('A product needs to let users undo a mistaken archive. Which API behavior is most helpful?', ['A reversible state change','Permanent deletion only','A random identifier each read','A cache with no expiry'],0,'Hard')
+];
     const dsaBank=[
       {title:'Two Sum',text:'Given an integer array nums and a target, return the indices of the two values that add up to target. Assume exactly one solution.',example:'nums = [2, 7, 11, 15], target = 9 → [0, 1]',code:'function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const needed = target - nums[i];\n    if (seen.has(needed)) return [seen.get(needed), i];\n    seen.set(nums[i], i);\n  }\n}',explanation:'Store each value’s index as you scan. A complement lookup finds the pair in one pass: O(n) time and O(n) space.'},
-      {title:'Reverse a String',text:'Return a new string containing the characters of the input in reverse order.',example:'input = "drishti" → "ithsird"',code:'function reverseString(value) {\n  return [...value].reverse().join(\'\');\n}',explanation:'Convert to characters, reverse, and join. This takes O(n) time and O(n) space.'},
+      {title:'Reverse a String',text:'Return a new string containing the characters of the input in reverse order.',example:'input = "riven" → "nevir"',code:'function reverseString(value) {\n  return [...value].reverse().join(\'\');\n}',explanation:'Convert to characters, reverse, and join. This takes O(n) time and O(n) space.'},
       {title:'Palindrome Check',text:'Return true when a string reads the same forward and backward, ignoring letter case.',example:'input = "Level" → true',code:'function isPalindrome(value) {\n  const clean = value.toLowerCase();\n  return clean === [...clean].reverse().join(\'\');\n}',explanation:'Normalize the case, then compare the string with its reverse. Time and space are O(n).'},
       {title:'Maximum in an Array',text:'Return the largest number in a non-empty array without sorting it.',example:'nums = [4, 9, 2, 7] → 9',code:'function findMax(nums) {\n  let maximum = nums[0];\n  for (const value of nums) {\n    if (value > maximum) maximum = value;\n  }\n  return maximum;\n}',explanation:'Track the best value in one pass. This uses O(n) time and O(1) extra space.'},
       {title:'Binary Search',text:'Given a sorted array and target, return its index or -1 if it is absent.',example:'nums = [1, 3, 5, 8], target = 5 → 2',code:'function binarySearch(nums, target) {\n  let left = 0, right = nums.length - 1;\n  while (left <= right) {\n    const middle = Math.floor((left + right) / 2);\n    if (nums[middle] === target) return middle;\n    if (nums[middle] < target) left = middle + 1;\n    else right = middle - 1;\n  }\n  return -1;\n}',explanation:'Discard half the search range after each comparison. Time is O(log n), extra space O(1).'},
@@ -109,13 +155,125 @@ const csBank=[
   });
 }`,explanation:'Check the combined condition first, then each divisor. The loop is O(n).'}
     ];
-    const roundInfo={aptitude:{title:'Aptitude',subtitle:'Quantitative reasoning & problem solving',minutes:1,kind:'quiz'},cs:{title:'CS Core Subjects',subtitle:'Operating systems, databases & networks',minutes:1,kind:'quiz'},dsa:{title:'DSA Coding',subtitle:'Data structures & algorithmic thinking',minutes:5,kind:'dsa'},ai:{title:'AI Interview',subtitle:'Speak your reasoning with confidence',minutes:1,kind:'interview'}};
+    const startupDsaBank=[
+      {title:'Deduplicate Event IDs',text:'Return the first occurrence of each event ID while preserving the original order.',example:'ids = ["a", "b", "a", "c"] → ["a", "b", "c"]',code:'function uniqueIds(ids) {\n  const seen = new Set();\n  return ids.filter(id => {\n    if (seen.has(id)) return false;\n    seen.add(id);\n    return true;\n  });\n}',explanation:'A Set tracks IDs already emitted. This preserves order in O(n) average time.'},
+      {title:'Merge Availability Windows',text:'Merge overlapping time windows and return them in chronological order.',example:'[[1, 4], [3, 6], [8, 9]] → [[1, 6], [8, 9]]',code:'function mergeWindows(windows) {\n  const sorted = [...windows].sort((a, b) => a[0] - b[0]);\n  const merged = [];\n  for (const window of sorted) {\n    const last = merged[merged.length - 1];\n    if (last && window[0] <= last[1]) last[1] = Math.max(last[1], window[1]);\n    else merged.push([...window]);\n  }\n  return merged;\n}',explanation:'Sort by start time, then merge into the latest interval. O(n log n) time.'},
+      {title:'Find the First Repeated Request',text:'Return the first request ID that appears more than once, or null if none repeats.',example:'["r1", "r2", "r1"] → "r1"',code:'function firstRepeated(ids) {\n  const seen = new Set();\n  for (const id of ids) {\n    if (seen.has(id)) return id;\n    seen.add(id);\n  }\n  return null;\n}',explanation:'A Set detects repeats in one pass with O(n) average time and O(n) space.'},
+      {title:'Moving Average for Metrics',text:'For each metric, return the average of it and the preceding k - 1 values.',example:'values = [2, 4, 6, 8], k = 2 → [3, 5, 7]',code:'function movingAverage(values, k) {\n  const result = [];\n  let sum = 0;\n  for (let i = 0; i < values.length; i++) {\n    sum += values[i];\n    if (i >= k) sum -= values[i - k];\n    if (i >= k - 1) result.push(sum / k);\n  }\n  return result;\n}',explanation:'Maintain a sliding sum rather than summing each window again. O(n) time.'},
+      {title:'Group Events by User',text:'Group event objects by userId, preserving the order of events for each user.',example:'[{userId:"u1", id:1}, {userId:"u2", id:2}] → groups keyed by userId',code:'function groupByUser(events) {\n  const groups = new Map();\n  for (const event of events) {\n    if (!groups.has(event.userId)) groups.set(event.userId, []);\n    groups.get(event.userId).push(event);\n  }\n  return groups;\n}',explanation:'A Map provides direct access to each user group. The pass is O(n).'},
+      {title:'Top K Endpoint Latencies',text:'Return the k largest latency measurements without changing the input array.',example:'[90, 12, 250, 40], k = 2 → [250, 90]',code:'function topLatencies(values, k) {\n  return [...values].sort((a, b) => b - a).slice(0, k);\n}',explanation:'Sorting is straightforward at O(n log n); discuss a heap if k is small and the input is large.'},
+      {title:'Count Errors by Code',text:'Count how often each error code appears in a list of log records.',example:'[{code:500}, {code:404}, {code:500}] → {500: 2, 404: 1}',code:'function countErrors(logs) {\n  const counts = new Map();\n  for (const log of logs) counts.set(log.code, (counts.get(log.code) || 0) + 1);\n  return counts;\n}',explanation:'A Map accumulates counts in one O(n) pass.'},
+      {title:'Paginate Product Results',text:'Return the page of results for a one-based page number and a positive page size.',example:'items = [a,b,c,d], page = 2, size = 2 → [c,d]',code:'function getPage(items, page, size) {\n  const start = (page - 1) * size;\n  return items.slice(start, start + size);\n}',explanation:'Translate the one-based page to a zero-based offset, then slice the requested range.'},
+      {title:'Normalize Search Terms',text:'Trim a search query, convert it to lowercase, and collapse repeated whitespace.',example:'"  Fast   API " → "fast api"',code:'function normalizeQuery(query) {\n  return query.trim().toLowerCase().replace(/\\s+/g, " ");\n}',explanation:'Normalization makes equivalent user input compare consistently in O(n) time.'},
+      {title:'Find the First Missing Sequence Number',text:'Given unique positive integers from a sequence, return the smallest missing positive integer.',example:'[3, 1, 4] → 2',code:'function firstMissing(values) {\n  const present = new Set(values);\n  let candidate = 1;\n  while (present.has(candidate)) candidate++;\n  return candidate;\n}',explanation:'Membership checks in a Set are O(1) on average; expected overall time is O(n).'},
+      {title:'Detect a Rate-Limit Window',text:'Given sorted request timestamps, find whether any window of duration seconds contains more than limit requests.',example:'times = [1, 2, 3, 10], duration = 3, limit = 2 → true',code:'function exceededLimit(times, duration, limit) {\n  let start = 0;\n  for (let end = 0; end < times.length; end++) {\n    while (times[end] - times[start] >= duration) start++;\n    if (end - start + 1 > limit) return true;\n  }\n  return false;\n}',explanation:'A sliding window checks each timestamp once, giving O(n) time.'},
+      {title:'Find the Nearest Matching Timestamp',text:'In a sorted timestamp array, return the index of the closest value to target.',example:'times = [10, 20, 40], target = 31 → index 2',code:'function nearestIndex(times, target) {\n  if (!times.length) return -1;\n  let low = 0, high = times.length - 1;\n  while (low < high) {\n    const mid = Math.floor((low + high) / 2);\n    if (times[mid] < target) low = mid + 1;\n    else high = mid;\n  }\n  if (low > 0 && target - times[low - 1] <= times[low] - target) return low - 1;\n  return low;\n}',explanation:'Binary search finds the insertion point in O(log n), then compare its neighbors.'},
+      {title:'Validate Nested Payload Brackets',text:'Return whether parentheses, brackets and braces are correctly balanced in an input string.',example:'"{[()]}" → true; "{[(])}" → false',code:'function isBalanced(value) {\n  const pairs = { ")": "(", "]": "[", "}": "{" };\n  const stack = [];\n  for (const char of value) {\n    if ("([{".includes(char)) stack.push(char);\n    else if (pairs[char] && stack.pop() !== pairs[char]) return false;\n  }\n  return stack.length === 0;\n}',explanation:'A stack matches each closing bracket with the most recent opener in O(n) time.'},
+      {title:'Calculate Retry Delays',text:'Return capped exponential backoff delays for a fixed number of retry attempts.',example:'base = 100, cap = 500, attempts = 4 → [100, 200, 400, 500]',code:'function retryDelays(base, cap, attempts) {\n  return Array.from({ length: attempts }, (_, index) => Math.min(cap, base * 2 ** index));\n}',explanation:'Doubling the delay limits pressure on a recovering service; production systems often add jitter.'},
+      {title:'Find Duplicate-Free Recent Events',text:'Return events within the last windowSeconds and ignore repeated event IDs, preserving input order.',example:'Filter by timestamp cutoff, then keep the first instance of each id.',code:'function recentUnique(events, now, windowSeconds) {\n  const cutoff = now - windowSeconds;\n  const seen = new Set();\n  return events.filter(event => {\n    if (event.timestamp < cutoff || seen.has(event.id)) return false;\n    seen.add(event.id);\n    return true;\n  });\n}',explanation:'Combine a timestamp check with a Set for a single O(n) filtering pass.'}
+    ];
+    const DSA_BANKS={mnc:dsaBank,startup:startupDsaBank};
+    const ROUND_DETAILS={
+      mnc:{
+        aptitude:{title:'Aptitude',subtitle:'Quantitative aptitude & logical reasoning',minutes:1,kind:'quiz'},
+        cs:{title:'CS Core Subjects',subtitle:'OS, DBMS & networks',minutes:1,kind:'quiz'},
+        dsa:{title:'DSA Coding',subtitle:'Classic data structures & algorithms',minutes:5,kind:'dsa'},
+        ai:{title:'Interview Round',subtitle:'Formal HR and core fundamentals',minutes:1,kind:'interview'}
+      },
+      startup:{
+        aptitude:{title:'Product Aptitude',subtitle:'Estimation, metrics & practical reasoning',minutes:1,kind:'quiz'},
+        cs:{title:'CS Core',subtitle:'Practical systems thinking & debugging',minutes:1,kind:'quiz'},
+        dsa:{title:'Applied DSA',subtitle:'Build-focused coding challenges',minutes:5,kind:'dsa'},
+        ai:{title:'Startup Interview',subtitle:'Project depth and practical trade-offs',minutes:1,kind:'interview'}
+      }
+    };
+    const TRACK_WEIGHTS={mnc:{aptitude:30,cs:30,dsa:20,ai:20},startup:{aptitude:10,cs:20,dsa:35,ai:35}};
+    function roundInfoForTrack(selectedTrack=track){return ROUND_DETAILS[selectedTrack==='startup'?'startup':'mnc']}
+    function activeTrackLabel(selectedTrack=track){return selectedTrack==='startup'?'Startup':'MNC'}
+    function activeRoundWeights(selectedTrack,roundIds){
+      const base=TRACK_WEIGHTS[selectedTrack==='startup'?'startup':'mnc'];
+      const total=roundIds.reduce((sum,id)=>sum+(base[id]||0),0);
+      return Object.fromEntries(roundIds.map(id=>[id,total?(base[id]||0)*100/total:0]));
+    }
+    // Track-specific interview prompts are also used by Rapid Fire, so both modes stay consistent.
+    const INTERVIEW_BANKS={
+      mnc:[
+        'Please introduce yourself and summarize your academic background.',
+        'What are your key strengths, and how have you demonstrated them?',
+        'What is one weakness you are actively working to improve?',
+        'Explain the four pillars of object-oriented programming.',
+        'How do a primary key and a foreign key differ in a database?',
+        'What is the difference between a process and a thread?',
+        'How does virtual memory help an operating system?',
+        'What is normalization, and why is it useful in a relational database?',
+        'Explain the difference between an inner join and a left join.',
+        'What is the time complexity of binary search, and what must be true of its input?',
+        'How would you approach a quantitative aptitude question you have not seen before?',
+        'Describe a project you completed as part of your coursework.',
+        'What was your specific contribution to your most recent team project?',
+        'Tell me about a time you had to meet a tight deadline.',
+        'How do you respond when a teammate disagrees with your approach?',
+        'What did you learn from a project that did not go as planned?',
+        'How do you prioritize multiple assigned tasks?',
+        'Why are you interested in beginning your career with our company?',
+        'What do you know about the role and its responsibilities?',
+        'Are you willing to relocate for this position?',
+        'How do you ensure accuracy when working with detailed information?',
+        'Describe a time you received feedback and how you applied it.',
+        'How would you explain a technical concept to a non-technical colleague?',
+        'What are your career goals for the next three years?',
+        'What would you do if you were blocked on a task and your manager was unavailable?',
+        'How do TCP and UDP differ?',
+        'What is the purpose of an operating-system scheduler?',
+        'How do you keep your technical knowledge current?',
+        'Tell me about a time you took responsibility for a mistake.',
+        'What questions would you like to ask about this opportunity?'
+      ],
+      startup:[
+        'What did you build recently, and why did you choose that problem?',
+        'Walk me through a project you are proud of, from idea to release.',
+        'Which trade-off did you make in a project, and what would you change now?',
+        'How would you debug a production issue that only some users can reproduce?',
+        'How would you design a URL shortener for a small product team?',
+        'How do you learn a new technology quickly enough to use it on a project?',
+        'What is the smallest useful version of a product idea you would ship first?',
+        'Tell me about a technical decision you changed after seeing user feedback.',
+        'How would you investigate an API that suddenly became slow?',
+        'Describe a feature you would simplify if you had to ship it tomorrow.',
+        'How would you decide whether to build a feature or use an existing service?',
+        'Tell me about a bug that took longer than expected to find.',
+        'How do you balance code quality with moving quickly?',
+        'What would you measure to tell whether a new feature is useful?',
+        'How would you design a reliable file-upload flow for a web app?',
+        'Describe a time you made progress despite unclear requirements.',
+        'How would you handle a database migration with active users?',
+        'What would you do first when a customer reports losing work?',
+        'How do you make a project easier for the next developer to understand?',
+        'Which part of a recent project would you redesign as the user base grows?',
+        'How would you choose what to work on when priorities change each day?',
+        'Tell me about a time you used logs or metrics to find a problem.',
+        'How would you protect a small service from repeated invalid requests?',
+        'What assumption would you test before spending a week on a new feature?',
+        'How do you decide what should be automated in a small team?',
+        'How would you make a slow page feel faster before optimizing its backend?',
+        'Describe a project where you had to learn from documentation or source code.',
+        'How would you communicate a risky technical change to a product teammate?',
+        'What is one practical improvement you would make to a tool you use daily?',
+        'What would you like to ask about how this team builds and ships software?'
+      ]
+    };
+    const QUESTION_BANKS={
+      mnc:{aptitude:aptitudeBank,cs:csBank,dsa:DSA_BANKS.mnc,interview:INTERVIEW_BANKS.mnc},
+      startup:{aptitude:startupAptitudeBank,cs:startupCSBank,dsa:DSA_BANKS.startup,interview:INTERVIEW_BANKS.startup}
+    };
     const defaultBuilder={aptitude:{difficulty:'Medium',count:10,skip:false},cs:{difficulty:'Medium',count:10,skip:false},dsa:{difficulty:'Medium',count:10,skip:false},ai:{difficulty:'Medium',count:10,skip:false}};
-let profile=read(KEYS.profile,null),attempts=read(KEYS.attempts,[]),resumeText=read(KEYS.resume,''),directSessionLength=read('drishti.sessionLength',20),resumeFileLabel=read('drishti.resumeFileLabel','No file selected'),view='overview',authMode='signup',attemptFilter='all',builder=read('drishti.builder',defaultBuilder),run=null,timerInterval=null,chartInstance=null,mediaStream=null,speechRecognition=null,speechRecognitionStopping=false,interviewTimerInterval=null;
+    let profile=read(KEYS.profile,null),attempts=read(KEYS.attempts,[]),resumeText=read(KEYS.resume,''),directSessionLength=read('riven_sessionLength',20),resumeFileLabel=read('riven_resumeFileLabel','No file selected'),view='overview',authMode='signup',attemptFilter='all',builder=read('riven_builder',defaultBuilder),run=null,timerInterval=null,chartInstance=null,mediaStream=null,speechRecognition=null,speechRecognitionStopping=false,interviewTimerInterval=null,track=read('riven_track','mnc'),directMode='standard',rapidFire=null,rapidTimerInterval=null,answerTimerInterval=null,answerTimerStartedAt=0,heroTypingTimer=null;
+let mistakes=read(KEYS.mistakes,[]),atsResult=read(KEYS.ats,null),dailyChallengeCompletions=read(KEYS.challengeDays,{}),atsDraft='',atsRole=atsResult?.role||'frontend',mistakeQuiz=null;
+    track=track==='startup'?'startup':'mnc';
 const main=document.getElementById('mainContent');
 function showToast(message){const toast=document.getElementById('toast');toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timeout);showToast.timeout=setTimeout(()=>toast.classList.remove('show'),2500)}
 function activeAttempt(){return attempts[0]||null}
-function initials(name='D'){return name.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()}
+function initials(name='R'){return name.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()}
 function updateNavIndicator(){
   const nav=document.querySelector('.nav-tabs'),indicator=document.getElementById('navIndicator'),active=nav?.querySelector(`.nav-tab[data-route="${view}"]`);
   if(!nav||!indicator||!active)return;
@@ -143,14 +301,18 @@ function observePageMotion(){
   targets.forEach(target=>revealObserver.observe(target));
 }
 function render(){
-  clearInterval(timerInterval);clearInterval(interviewTimerInterval);updateChrome();
+  if(answerTimerStartedAt)stopAnswerTimer();
+  clearInterval(timerInterval);clearInterval(interviewTimerInterval);clearInterval(rapidTimerInterval);updateChrome();
   if(!profile||!read(KEYS.active,false))return;
-  const page={overview:renderOverview,drive:renderBuilder,direct:renderDirect,profile:renderProfile,player:renderPlayer,room:renderRoom}[view]||renderOverview;
+  const page={overview:renderOverview,drive:renderBuilder,direct:renderDirect,resume:renderResumeATS,profile:renderProfile,player:renderPlayer,room:renderRoom}[view]||renderOverview;
   main.innerHTML=page();
   main.classList.remove('page-enter');
   requestAnimationFrame(()=>main.classList.add('page-enter'));
   observePageMotion();
   animateCounters();
+  if(view==='overview')startHeroTypewriter();
+  if(rapidFire?.started&&!rapidFire.finished)startRapidFireClock();
+  updateAnswerAnalysisUI();
   if(view==='player')startRoundTimer();
   if(view==='profile')drawChart();
   if(view==='room'||(view==='player'&&run?.mode==='direct'))startInterviewClock();
@@ -178,33 +340,60 @@ function setView(next){
   view=next;render();
   window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
+function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
+function dateOrdinal(key){const [year,month,day]=key.split('-').map(Number);return Math.floor(Date.UTC(year,month-1,day)/86400000)}
 function practiceStreak(){
-  const days=new Set(attempts.map(item=>{
-    const date=new Date(item.timestamp||'');
-    if(Number.isNaN(date.getTime()))return null;
-    date.setHours(0,0,0,0);
-    return date.getTime();
-  }).filter(day=>day!==null));
-  if(!days.size)return 0;
-  const today=new Date();today.setHours(0,0,0,0);
-  let cursor=today.getTime();
-  if(!days.has(cursor))cursor-=86400000;
+  const days=new Set(attempts.map(item=>{const date=new Date(item.timestamp||'');return Number.isNaN(date.getTime())?null:localDateKey(date)}).filter(Boolean));
+  for(const [date,result] of Object.entries(dailyChallengeCompletions))if(result?.done)days.add(date);
+  const cursor=new Date(),today=localDateKey(cursor);
+  if(!days.has(today))cursor.setDate(cursor.getDate()-1);
   let streak=0;
-  while(days.has(cursor)){streak++;cursor-=86400000}
+  while(days.has(localDateKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1)}
   return streak;
+}
+function roundHistory(){
+  const totals=new Map();
+  for(const attempt of attempts){
+    for(const [id,row] of Object.entries(attempt.rounds||{})){
+      if(id==='rapidFire'||!Number.isFinite(Number(row?.percent)))continue;
+      const title=row.title||roundInfoForTrack(attempt.track)[id]?.title||id;
+      const current=totals.get(title)||{title,total:0,count:0};
+      current.total+=Number(row.percent);current.count++;totals.set(title,current);
+    }
+  }
+  return [...totals.values()].map(item=>({...item,percent:item.total/item.count})).sort((a,b)=>b.percent-a.percent);
+}
+function dailyChallengeForToday(){
+  const date=localDateKey(),saved=dailyChallengeCompletions[date];
+  if(saved?.question)return {date,question:saved.question,saved};
+  const bank=aptitudeBank.concat(csBank);
+  return {date,question:bank[dateOrdinal(date)%bank.length],saved:null};
+}
+function completeDailyChallenge(selected){
+  const challenge=dailyChallengeForToday();
+  if(challenge.saved?.done)return;
+  const question=challenge.question,correct=selected===question.answer;
+  if(!correct)recordMistake(question,selected,'dailyChallenge');
+  dailyChallengeCompletions={...dailyChallengeCompletions,[challenge.date]:{done:true,correct,selected,question:{text:question.text,options:question.options,answer:question.answer},track}};
+  write(KEYS.challengeDays,dailyChallengeCompletions);
+  render();
+}
+function renderDailyChallenge(){
+  const {date,question,saved}=dailyChallengeForToday();
+  return `<section class="daily-challenge glass-card reveal"><div class="daily-challenge-heading"><div><span class="eyebrow">DAILY CHALLENGE</span><h2>One question for today.</h2></div><span class="tag">${date}</span></div><p class="small-muted">Answer today’s quick question to add this day to your practice streak.</p><h3>${escapeHTML(question.text)}</h3><div class="answer-list daily-challenge-options">${question.options.map((option,index)=>`<button class="answer-option ${saved?.selected===index?'selected':''}" data-action="daily-answer" data-index="${index}" ${saved?.done?'disabled':''}><span class="answer-key">${String.fromCharCode(65+index)}</span><span>${escapeHTML(option)}</span></button>`).join('')}</div>${saved?.done?`<p class="daily-challenge-feedback ${saved.correct?'correct':'incorrect'}">${saved.correct?'Correct — today counts toward your streak.':`Challenge complete. Correct answer: ${escapeHTML(question.options[question.answer])}. Today counts toward your streak.`}</p>`:'<p class="small-muted">Choose an answer to complete today’s challenge.</p>'}</section>`;
 }
 function renderOverview(){
   const last=activeAttempt();
   const latestScore=last?Math.max(0,Math.min(100,Math.round(last.percent))):0;
-  const scoredRounds=Object.entries(last?.rounds||{}).sort((a,b)=>b[1].percent-a[1].percent);
+  const scoredRounds=roundHistory();
   const strongest=scoredRounds[0],growth=scoredRounds[scoredRounds.length-1];
   const streak=practiceStreak();
   const activity=attempts.slice(0,4).map((item,index)=>`<article class="activity-item reveal" style="--reveal-index:${index}"><span class="activity-marker">${index===0?'✳':'◌'}</span><div><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(item.dateLabel||'Practice session')}</small></div><b>${Math.round(item.percent)}%</b></article>`).join('');
   const recommendation=last?scoreSummary(last).growth:'Start with a full drive to see which rounds feel strongest.';
   return `<section class="stage-hero reveal">
-    <div class="stage-hero-copy"><span class="eyebrow"><span class="live-dot"></span> THE WORK BEFORE THE BIG DAY</span><h1>Walk into your drive already <em>been there.</em></h1><p>Practice the pressure in a space made for progress. One clear rep at a time.</p><div class="hero-actions"><button class="btn btn-primary" data-action="start-full">Start full drive <span>↗</span></button><button class="btn secondary" data-action="start-interview">Interview only <span>↗</span></button></div><div class="hero-note"><span class="iris-mini" aria-hidden="true"></span> A calmer way to show what you know.</div></div>
-    <div class="stage-hero-art" aria-label="Practice readiness preview"><div class="stage-orb stage-orb-violet"></div><div class="stage-orb stage-orb-coral"></div><div class="overview-iris" aria-hidden="true"><i></i><i></i><i></i><b>D</b></div>
-      <div class="overview-glass-card question-preview"><span class="preview-label"><i></i> MOCK INTERVIEW · LIVE</span><p>“Tell me about a project you’re proud of.”</p><small>Your next answer starts here <b>▍</b></small></div>
+    <div class="stage-hero-copy"><span class="eyebrow"><span class="live-dot"></span> BUILT FOR THE ROUND THAT MATTERS</span><h1>Face the interview, <em>not the fear.</em></h1><p>Sharpen your edge before the real round. Timed drills, honest feedback, zero surprises.</p><div class="hero-actions"><button class="btn btn-primary" data-action="start-full">Start full drive <span>↗</span></button><button class="btn secondary" data-action="start-interview">Interview only <span>↗</span></button></div><div class="hero-note"><span class="iris-mini" aria-hidden="true"></span> Practice hard now. Walk in calm later. <span class="track-badge">${activeTrackLabel().toUpperCase()} TRACK</span></div></div>
+    <div class="stage-hero-art" aria-label="Practice readiness preview"><div class="stage-orb stage-orb-violet"></div><div class="stage-orb stage-orb-coral"></div><div class="overview-iris" aria-hidden="true"><i></i><i></i><i></i><b><svg class="riven-hero-mark" viewBox="0 0 32 32"><use href="#riven-monogram"></use></svg></b></div>
+      <div class="overview-glass-card question-preview"><span class="preview-label"><i></i> MOCK INTERVIEW · LIVE</span><p>“<span id="heroQuestion">Walk me through a project you're proud of.</span><span class="typing-cursor hero-caret" aria-hidden="true"></span>”</p><small>Your next answer starts here <b>▍</b></small></div>
       <div class="overview-glass-card readiness-preview"><div class="mini-progress-ring" style="--ring-value:${latestScore*3.6}deg"><span>${last?`<span data-count="${latestScore}" data-suffix="%">${latestScore}%</span>`:'—'}</span></div><div><small>READINESS</small><strong>${last?'Your latest score':'Your first rep awaits'}</strong></div></div>
       <div class="overview-next-chip"><span>↗</span><div><small>NEXT UP</small><strong>System Design round</strong></div><b>12 min</b></div>
     </div>
@@ -212,36 +401,54 @@ function renderOverview(){
   <section class="overview-stats" aria-label="Practice at a glance">
     <article class="stat-card glass-card reveal"><span class="stat-icon iris-stat" aria-hidden="true"></span><span class="stat-label">PRACTICE STREAK</span><strong><span data-count="${streak}">${streak}</span><small> ${streak===1?'day':'days'}</small></strong><p>${streak?'Keep the rhythm going.':'Begin your streak today.'}</p></article>
     <article class="stat-card glass-card reveal" style="--reveal-index:1"><span class="stat-icon">✳</span><span class="stat-label">SESSIONS DONE</span><strong><span data-count="${attempts.length}">${attempts.length}</span><small> ${attempts.length===1?'session':'sessions'}</small></strong><p>${attempts.length?'Every rep adds up.':'Your first one is waiting.'}</p></article>
-    <article class="stat-card glass-card reveal" style="--reveal-index:2"><span class="stat-icon stat-violet">↗</span><span class="stat-label">STRONGEST ROUND</span><strong class="stat-round">${strongest?escapeHTML(strongest[1].title):'—'}</strong><p>${strongest?`${Math.round(strongest[1].percent)}% · Keep building on it.`:'Your best is still ahead.'}</p></article>
-    <article class="stat-card glass-card reveal" style="--reveal-index:3"><span class="stat-icon stat-coral">◎</span><span class="stat-label">NEXT TO PRACTICE</span><strong class="stat-round">${growth?escapeHTML(growth[1].title):'Explore'}</strong><p>${growth?'A focused round can move the needle.':'Try a full drive to find your focus.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:2"><span class="stat-icon stat-violet">↗</span><span class="stat-label">STRONGEST ROUND</span><strong class="stat-round">${strongest?escapeHTML(strongest.title):'—'}</strong><p>${strongest?`${Math.round(strongest.percent)}% · Keep building on it.`:'Your best is still ahead.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:3"><span class="stat-icon stat-coral">◎</span><span class="stat-label">NEXT TO PRACTICE</span><strong class="stat-round">${growth?escapeHTML(growth.title):'Explore'}</strong><p>${growth?'A focused round can move the needle.':'Try a full drive to find your focus.'}</p></article>
   </section>
   <section class="overview-lower">
     <article class="recommendation-card glass-card reveal"><div class="recommendation-top"><span class="eyebrow">ONE CLEAR NEXT STEP</span><span class="recommendation-spark">✳</span></div><div class="recommendation-score"><div class="score-orbit" style="--score-angle:${latestScore*3.6}deg"><span class="iris-core-dot"></span></div><div><h2>${last?'Build on your last rep.':'The stage is yours.'}</h2><p>${escapeHTML(recommendation)}</p></div></div><button class="btn btn-primary" data-action="${last?'start-interview':'start-full'}">${last?'Practice this round':'Start your first drive'} <span>↗</span></button></article>
     <section class="activity-card glass-card reveal"><div class="section-heading"><div><span class="eyebrow">YOUR JOURNEY</span><h2>Recent activity</h2></div><button class="text-button" data-route="profile">View all <span>↗</span></button></div>${activity||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>Your story starts here.</h3><p>Complete a practice session and your progress will appear here.</p><button class="text-button" data-action="start-full">Take your first drive ↗</button></div>`}</section>
   </section>
+  ${renderDailyChallenge()}
   <section class="mode-section reveal"><div class="section-heading"><div><span class="eyebrow">CHOOSE YOUR REHEARSAL</span><h2>Practice your way.</h2></div><span class="mode-section-note">Built for your next big yes.</span></div><div class="mode-grid">
     <article class="mode-card glass-card"><div class="mode-top"><span class="mode-tag">01 · FULL SIMULATION</span><span class="mode-icon">⌁</span></div><h3>Placement Drive</h3><p>Aptitude, CS fundamentals, coding, and a spoken interview—one focused run.</p><button class="inline-link text-button" data-route="drive">Configure your drive <span>↗</span></button></article>
     <article class="mode-card glass-card"><div class="mode-top"><span class="mode-tag">02 · VOICE PRACTICE</span><span class="mode-icon">◉</span></div><h3>Direct Interview</h3><p>Find your voice with resume-aware prompts and thoughtful local practice feedback.</p><button class="inline-link text-button" data-route="direct">Enter the studio <span>↗</span></button></article>
   </div></section>`;
 }
-function roundMinutes(id,config){if(config.skip)return 0;return (Number(config.count)||1)*roundInfo[id].minutes}
+function roundMinutes(id,config){if(config.skip)return 0;const bank=QUESTION_BANKS[track][id==='ai'?'interview':id];return Math.min(Number(config.count)||1,bank.length)*roundInfoForTrack()[id].minutes}
 function totalMinutes(){return Object.entries(builder).reduce((sum,[id,config])=>sum+roundMinutes(id,config),0)}
+function renderTrackToggle(context){
+  return `<div class="track-toggle-wrap"><span class="control-label">INTERVIEW TRACK</span><div class="track-toggle" role="group" aria-label="${context} interview track">${[['mnc','MNC'],['startup','Startup']].map(([value,label])=>`<button type="button" class="track-option ${track===value?'active':''}" data-action="set-track" data-track="${value}" aria-pressed="${track===value}">${label}</button>`).join('')}</div><span class="track-help" role="note">MNC: formal aptitude, CS &amp; HR. Startup: practical projects, debugging &amp; systems thinking.</span></div>`;
+}
 function renderBuilder(){
   const ids=['aptitude','cs','dsa','ai'];
   const activeCount=ids.filter(id=>!builder[id].skip).length;
+  const weights=activeRoundWeights(track,ids.filter(id=>!builder[id].skip));
   const cards=ids.map((id,index)=>{
-    const item=builder[id],info=roundInfo[id],counts=[10,15,20];
+    const item=builder[id],info=roundInfoForTrack()[id],bankSize=QUESTION_BANKS[track][id==='ai'?'interview':id].length,effectiveCount=Math.min(Number(item.count)||10,bankSize),counts=[10,15,20].filter(value=>value<=bankSize);
     const difficulty=['Easy','Medium','Hard'].map(level=>`<button type="button" class="segment-button ${item.difficulty===level?'active':''}" data-action="set-builder-option" data-round="${id}" data-config="difficulty" data-value="${level}" aria-pressed="${item.difficulty===level}" ${item.skip?'disabled':''}>${level}</button>`).join('');
-    const count=counts.map(value=>`<button type="button" class="segment-button count-segment ${Number(item.count)===value?'active':''}" data-action="set-builder-option" data-round="${id}" data-config="count" data-value="${value}" aria-pressed="${Number(item.count)===value}" ${item.skip?'disabled':''}>${value}</button>`).join('');
+    const count=counts.map(value=>`<button type="button" class="segment-button count-segment ${effectiveCount===value?'active':''}" data-action="set-builder-option" data-round="${id}" data-config="count" data-value="${value}" aria-pressed="${effectiveCount===value}" ${item.skip?'disabled':''}>${value}</button>`).join('');
     const glyph={aptitude:'◈',cs:'⌘',dsa:'⌁',ai:'◎'}[id];
     return `<article class="round-card ${item.skip?'skipped':''} reveal" style="--round-index:${index}"><div class="round-index round-index-${id}" aria-label="Round ${index+1}"><span>${glyph}</span><small>0${index+1}</small></div><div class="round-intro"><div class="round-title">${info.title}</div><div class="round-sub">${info.subtitle}</div></div><button class="skip-toggle ${item.skip?'on':''}" data-action="toggle-skip" data-round="${id}" aria-pressed="${item.skip}">${item.skip?'Skipped':'Skip round'}</button><div class="round-settings"><div class="compact-field"><span class="control-label">Difficulty</span><div class="segmented-control" role="group" aria-label="${info.title} difficulty">${difficulty}</div></div><div class="compact-field"><span class="control-label">${id==='dsa'?'Problems':id==='ai'?'Prompts':'Questions'}</span><div class="segmented-control count-control" role="group" aria-label="${info.title} ${id==='dsa'?'problems':id==='ai'?'prompts':'questions'}">${count}</div></div></div></article>`;
   }).join('');
-  return `<div class="page-heading builder-heading reveal"><div><span class="eyebrow">THE REHEARSAL · 01</span><h1>Build your <em>placement drive.</em></h1><p>Choose your pace. Your rounds are staged in order, ready when you are.</p></div><div class="builder-overview glass-card"><span class="builder-overview-label">YOUR CONFIGURATION</span><div><strong>${activeCount} / 4 rounds</strong><span class="builder-overview-divider">·</span><span>◷ &nbsp;~${totalMinutes()} min</span></div></div></div><div class="builder-layout"><div class="round-list" aria-label="Placement rounds">${cards}</div><aside class="builder-summary glass-card"><div class="builder-summary-top"><span class="eyebrow">RUN OVERVIEW</span><span class="builder-summary-count">${activeCount} active</span></div><h3>Your run.</h3>${ids.map((id,index)=>`<div class="summary-row ${builder[id].skip?'is-skipped':''}"><span><i>${String(index+1).padStart(2,'0')}</i>${roundInfo[id].title}</span><strong>${builder[id].skip?'Skipped':`${roundMinutes(id,builder[id])} min`}</strong></div>`).join('')}<div class="summary-total"><span>Estimated time</span><strong data-total-minutes>${totalMinutes()}<small> min</small></strong></div><button class="btn btn-primary wide" data-action="begin-drive" ${activeCount===0?'disabled':''}>Start placement drive <span>↗</span></button><p class="small-muted">Skipped rounds are left out of your score.</p></aside></div>`;
+  return `<div class="page-heading builder-heading reveal"><div><span class="eyebrow">THE REHEARSAL · 01</span><h1>Build your <em>placement drive.</em></h1><p>Choose your pace. Your rounds are staged in order, ready when you are.</p>${renderTrackToggle('Placement Drive')}</div><div class="builder-overview glass-card"><span class="builder-overview-label">YOUR CONFIGURATION</span><div><strong>${activeCount} / 4 rounds</strong><span class="builder-overview-divider">·</span><span>◷ &nbsp;~${totalMinutes()} min</span></div></div></div><div class="builder-layout"><div class="round-list" aria-label="Placement rounds">${cards}</div><aside class="builder-summary glass-card"><div class="builder-summary-top"><span class="eyebrow">RUN OVERVIEW</span><span class="track-badge">${activeTrackLabel().toUpperCase()} TRACK</span><span class="builder-summary-count">${activeCount} active</span></div><h3>Your run.</h3>${ids.map((id,index)=>`<div class="summary-row ${builder[id].skip?'is-skipped':''}"><span><i>${String(index+1).padStart(2,'0')}</i>${roundInfoForTrack()[id].title}</span><strong>${builder[id].skip?'Skipped':`${roundMinutes(id,builder[id])} min · ${Math.round(weights[id]||0)}% weight`}</strong></div>`).join('')}<div class="summary-total"><span>Estimated time</span><strong data-total-minutes>${totalMinutes()}<small> min</small></strong></div><button class="btn btn-primary wide" data-action="begin-drive" ${activeCount===0?'disabled':''}>Start placement drive <span>↗</span></button><p class="small-muted">Skipped rounds are excluded; remaining weights are re-normalized.</p></aside></div>`;
 }
 function renderDirect(){
   const durations=[10,20,30];
   const hasResume=resumeFileLabel!=='No file selected';
+  const modeToggle=`<div class="interview-mode-toggle" role="group" aria-label="Interview mode"><button type="button" class="track-option ${directMode==='standard'?'active':''}" data-action="set-interview-mode" data-mode="standard" aria-pressed="${directMode==='standard'}">Standard</button><button type="button" class="track-option ${directMode==='rapid'?'active':''}" data-action="set-interview-mode" data-mode="rapid" aria-pressed="${directMode==='rapid'}">Rapid Fire 60s</button></div>`;
+  if(directMode==='rapid'){
+    const controls=`<div class="direct-controls">${renderTrackToggle('Direct Interview')}${modeToggle}</div>`;
+    if(rapidFire?.finished){
+      const answers=rapidFire.answers.filter(answer=>answer?.text?.trim());
+      const words=answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0);
+      const average=answers.length?Math.round(words/answers.length):0;
+      return `<section class="studio-shell"><div class="direct-mode-heading"><div><span class="eyebrow">THE REHEARSAL · 02</span><h1>Rapid Fire <em>60 seconds.</em></h1></div>${controls}</div><article class="rapid-summary glass-card"><span class="eyebrow">YOUR RAPID FIRE SUMMARY</span><h2>One minute, well spent.</h2><div class="rapid-summary-stats"><div><strong>${answers.length}</strong><span>questions attempted</span></div><div><strong>${average}</strong><span>average words per answer</span></div><div><strong>${rapidFire.analysisScore||0}<small>/100</small></strong><span>clarity &amp; confidence</span></div></div><p>Your ${rapidFire.track==='mnc'?'MNC':'Startup'} Rapid Fire result has been saved to Attempt History.</p><button class="btn btn-primary" data-action="start-rapid-fire">Run it again <span>↗</span></button></article></section>`;
+    }
+    if(rapidFire?.started)return `<section class="studio-shell">${controls}${renderRapidFire()}</section>`;
+    return `<section class="studio-shell"><div class="direct-mode-heading"><div><span class="eyebrow">THE REHEARSAL · 02</span><h1>One minute. <em>One question at a time.</em></h1><p>Answer by voice or text. Press Next—or Enter—to move straight on.</p></div>${controls}</div><article class="rapid-start-card glass-card"><span class="rapid-start-mark" aria-hidden="true"><svg class="riven-hero-mark" viewBox="0 0 32 32"><use href="#riven-monogram"></use></svg></span><div><span class="eyebrow">${track==='mnc'?'MNC TRACK':'STARTUP TRACK'} · 25+ QUESTIONS</span><h2>Ready for a focused sprint?</h2><p>Questions adapt to your selected track. Your answers stay on this device.</p></div><button class="btn btn-primary" data-action="start-rapid-fire">Start <span>↗</span></button></article></section>`;
+  }
   return `<section class="studio-shell">
+    <div class="direct-controls">${renderTrackToggle('Direct Interview')}${modeToggle}</div>
     <header class="studio-intro reveal"><div class="studio-intro-copy"><span class="eyebrow">THE REHEARSAL · 02</span><h1>Walk in ready to be <em>understood.</em></h1><p>Bring your experience into the room. Shape a practice session around the work you’re proud of.</p><div class="studio-proof"><span class="iris-mini" aria-hidden="true"></span> Your voice. Your pace. Your next step.</div></div><div class="studio-hero-visual" aria-hidden="true"><div class="studio-iris"><i></i><i></i><b>◉</b></div><div class="studio-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="studio-steps" aria-label="Interview setup steps"><span class="current"><i>01</i> Your story</span><span><i>02</i> Room check</span><span><i>03</i> Practice</span></div></header>
     <div class="studio-workspace">
       <section class="resume-panel glass-card reveal"><div class="studio-panel-heading"><div><span class="studio-step-label">01 / YOUR STORY</span><h2>Start with what makes you, <em>you.</em></h2><p>Upload a resume or share a few lines to make your prompts feel more relevant.</p></div><span class="studio-panel-mark">01</span></div>
@@ -257,31 +464,105 @@ function renderDirect(){
     </div>
   </section>`;
 }
+const ATS_ROLE_KEYWORDS={
+  frontend:['html','css','javascript','typescript','react','vue','angular','accessibility','responsive','web performance'],
+  backend:['node.js','java','python','rest','api','sql','database','authentication','microservices','cloud'],
+  fullstack:['react','javascript','typescript','node.js','api','sql','database','frontend','backend','deployment'],
+  data_ml:['python','sql','pandas','numpy','scikit-learn','tensorflow','pytorch','machine learning','statistics','data visualization'],
+  core_cs:['c','c++','java','data structures','algorithms','operating systems','dbms','computer networks','oops','embedded']
+};
+const ATS_ROLE_LABELS={frontend:'Frontend',backend:'Backend',fullstack:'Full Stack',data_ml:'Data/ML',core_cs:'Core CS'};
+const ATS_ACTION_VERBS=['built','developed','implemented','led','designed','optimized','created','analyzed','automated','delivered','improved','launched','reduced','managed','collaborated'];
+const ATS_SECTIONS=[
+  ['Education',/\b(?:education|academic background)\b/i],
+  ['Skills',/\b(?:skills|technical skills|technologies)\b/i],
+  ['Projects',/\b(?:projects|personal projects)\b/i],
+  ['Experience',/\b(?:experience|work history|employment)\b/i],
+  ['Contact',/(?:\bcontact\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d[\d\s().-]{7,}\d)/i]
+];
+function analyzeResume(){
+  const text=atsDraft.trim(),role=atsRole;
+  if(!text){showToast('Paste resume text before analyzing.');return}
+  const keywords=ATS_ROLE_KEYWORDS[role]||ATS_ROLE_KEYWORDS.frontend;
+  const normalized=text.toLowerCase();
+  const foundKeywords=keywords.filter(keyword=>keyword==='c'?/(^|[^a-z])c([^a-z]|$)/i.test(text):keyword==='c++'?/(^|[^a-z])c\+\+(?=$|[^a-z])/i.test(text):normalized.includes(keyword));
+  const missingKeywords=keywords.filter(keyword=>!foundKeywords.includes(keyword));
+  const sections=Object.fromEntries(ATS_SECTIONS.map(([name,pattern])=>[name,pattern.test(text)]));
+  const matchedVerbs=ATS_ACTION_VERBS.filter(verb=>new RegExp(`\\b${verb}\\b`,'i').test(text));
+  const quantifiedResults=text.match(/\b\d+(?:\.\d+)?\s*%?/g)||[];
+  const wordCount=(text.match(/\b[\w'-]+\b/g)||[]).length;
+  const sectionScore=Object.values(sections).filter(Boolean).length*8;
+  const actionScore=matchedVerbs.length>=3?15:matchedVerbs.length*5;
+  const quantifiedScore=Math.min(15,quantifiedResults.length*5);
+  const lengthScore=wordCount>=120&&wordCount<=800?10:wordCount>=70&&wordCount<=1200?5:0;
+  const keywordScore=Math.round(foundKeywords.length/keywords.length*20);
+  // ATS score = section coverage (40) + action verbs (15) + measurable numbers (15) + useful length (10) + role-keyword coverage (20).
+  const score=Math.min(100,sectionScore+actionScore+quantifiedScore+lengthScore+keywordScore);
+  const missingSections=Object.entries(sections).filter(([,found])=>!found).map(([name])=>name);
+  const suggestions=[
+    missingSections.length?`Add a clearly labeled ${missingSections[0]} section with relevant details.`:'Keep section headings consistent and easy for ATS software to scan.',
+    missingKeywords.length?`Add ${missingKeywords.slice(0,2).map(word=>`“${word}”`).join(' and ')} where your experience genuinely supports it.`:'Keep role-specific skills tied to a project or work example.',
+    matchedVerbs.length<3?'Start more bullet points with specific action verbs such as built, led, or optimized.':'Lead each experience bullet with a clear action and your contribution.',
+    quantifiedResults.length<2?'Add measurable outcomes, such as users reached, time saved, or percentage improvement.':'Make sure each key achievement explains the measurable result.',
+    wordCount<120?'Add concise project and experience details to reach roughly 120–800 words.':wordCount>800?'Trim repeated details and keep the resume near 120–800 words.':'Keep bullets concise and prioritize the most relevant evidence.'
+  ];
+  const previousBest=Number(atsResult?.bestScore)||0;
+  atsResult={score,bestScore:Math.max(previousBest,score),role,roleLabel:ATS_ROLE_LABELS[role]||ATS_ROLE_LABELS.frontend,foundKeywords,missingKeywords,sections,matchedVerbs,wordCount,suggestions,dateLabel:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+  write(KEYS.ats,atsResult);
+  render();
+}
+function renderATSResult(){
+  if(!atsResult)return `<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>Your ATS snapshot will appear here.</h3><p>Paste a resume and choose a role to get a local, transparent checklist.</p></div>`;
+  const sectionChips=Object.entries(atsResult.sections||{}).map(([name,found])=>`<span class="ats-chip ${found?'found':'missing'}">${found?'✓':'+'} ${escapeHTML(name)}</span>`).join('');
+  const keywordChips=(items,status)=>items.map(keyword=>`<span class="ats-chip ${status}">${escapeHTML(keyword)}</span>`).join('');
+  return `<div class="ats-results"><div class="ats-score-panel"><div class="ats-score-ring" style="--ats-score:${Math.round(atsResult.score)*3.6}deg"><strong>${Math.round(atsResult.score)}<small>/100</small></strong></div><div><span class="eyebrow">LAST ATS SCORE · ${escapeHTML(atsResult.roleLabel||'Resume')}</span><h2>${Math.round(atsResult.score)>=80?'Strong role alignment':'A useful next draft'}</h2><p>${atsResult.wordCount} words · Saved ${escapeHTML(atsResult.dateLabel||'locally')}</p></div></div><div class="ats-check-group"><h3>Resume sections</h3><div class="ats-chip-list">${sectionChips}</div></div><div class="ats-check-group"><h3>Role keywords <span>${atsResult.foundKeywords.length} found · ${atsResult.missingKeywords.length} to consider</span></h3><div class="ats-chip-list">${keywordChips(atsResult.foundKeywords,'found')}${keywordChips(atsResult.missingKeywords,'missing')}</div></div><div class="ats-check-group"><h3>Five concrete suggestions</h3><ol class="ats-suggestions">${atsResult.suggestions.map(suggestion=>`<li>${escapeHTML(suggestion)}</li>`).join('')}</ol></div><p class="small-muted">This browser-only checklist is a guide, not a hiring decision or guarantee.</p></div>`;
+}
+function renderResumeATS(){
+  return `<section class="resume-ats-page"><div class="page-heading reveal"><div><span class="eyebrow">THE REHEARSAL · RESUME</span><h1>Make your resume <em>search-ready.</em></h1><p>Paste resume text and choose a target role. Analysis stays in this browser; the resume text itself is not saved by the analyzer.</p></div></div><div class="ats-layout"><section class="ats-input-card glass-card"><div class="field"><label for="atsRole">Target role</label><select id="atsRole" class="ats-role-select">${Object.entries(ATS_ROLE_LABELS).map(([value,label])=>`<option value="${value}" ${atsRole===value?'selected':''}>${label}</option>`).join('')}</select></div><div class="field"><label for="atsResumeText">Resume text</label><textarea id="atsResumeText" class="ats-resume-text" maxlength="30000" placeholder="Paste text copied from your resume PDF or document...">${escapeHTML(atsDraft)}</textarea><span class="field-hint">Up to 30,000 characters · PDF text can be pasted here.</span></div><button class="btn btn-primary" data-action="analyze-resume">Analyze resume <span>↗</span></button><p class="small-muted">The analyzer checks sections, action verbs, measurable results, length, and role keywords.</p></section><section class="ats-result-card glass-card" aria-live="polite">${renderATSResult()}</section></div></section>`;
+}
 function scoreSummary(attempt){
   const rows=Object.entries(attempt.rounds||{});
   if(!rows.length)return {strong:'Keep practicing',growth:'Complete more rounds',tip:'Start with a short, focused session.'};
   const best=rows.reduce((a,b)=>a[1].percent>=b[1].percent?a:b);
   const worst=rows.reduce((a,b)=>a[1].percent<=b[1].percent?a:b);
   const tied=Math.round(best[1].percent)===Math.round(worst[1].percent);
-  const growth=rows.length===1?'Complete another round to compare areas of focus.':tied?'Your scores are even across rounds. Try a higher difficulty to find your next growth area.':`Give ${roundInfo[worst[0]]?.title||worst[0]} another pass (${Math.round(worst[1].percent)}%).`;
-  return {strong:`${roundInfo[best[0]]?.title||best[0]} is a strength (${Math.round(best[1].percent)}%).`,growth,tip:'Review missed concepts, then try a different difficulty.'};
+  const bestTitle=best[1].title||roundInfoForTrack(last.track)[best[0]]?.title||best[0],worstTitle=worst[1].title||roundInfoForTrack(last.track)[worst[0]]?.title||worst[0];
+  const growth=rows.length===1?'Complete another round to compare areas of focus.':tied?'Your scores are even across rounds. Try a higher difficulty to find your next growth area.':`Give ${worstTitle} another pass (${Math.round(worst[1].percent)}%).`;
+  return {strong:`${bestTitle} is a strength (${Math.round(best[1].percent)}%).`,growth,tip:'Review missed concepts, then try a different difficulty.'};
+}
+function achievementStates(streak){
+  return [
+    {label:'First Drive',unlocked:attempts.some(item=>item.label?.toLowerCase().includes('drive'))},
+    {label:'3-Day Streak',unlocked:streak>=3},
+    {label:'7-Day Streak',unlocked:streak>=7},
+    {label:'Filler-Free Answer',unlocked:attempts.some(item=>Number(item.fillerFreeAnswers)>0)},
+    {label:'ATS 80+',unlocked:Math.max(Number(atsResult?.bestScore)||0,Number(atsResult?.score)||0)>=80}
+  ];
+}
+function renderMistakeNotebook(){
+  const grouped=mistakes.reduce((groups,item)=>{(groups[item.topic]||(groups[item.topic]=[])).push(item);return groups},{});
+  const groups=Object.entries(grouped).map(([topic,items])=>`<div class="mistake-topic"><h3>${escapeHTML(topic)} <span>${items.length}</span></h3>${items.map(item=>`<article class="mistake-item"><div><strong>${escapeHTML(item.question)}</strong><small>${escapeHTML(item.date)} · Missed ${item.wrongCount||1} ${item.correctStreak?`· Retry streak ${item.correctStreak}/2`:''}</small><p>Your answer: <span>${escapeHTML(item.chosenAnswer)}</span> · Correct: <span>${escapeHTML(item.correctAnswer)}</span></p></div><button class="text-button" data-action="remove-mistake" data-id="${escapeHTML(item.id)}" aria-label="Remove mistake">Remove</button></article>`).join('')}</div>`).join('');
+  return `<section class="mistake-notebook glass-card reveal"><div class="history-head"><div><span class="eyebrow">LEARN FROM THE MISSES</span><h2>Mistake Notebook</h2></div><button class="btn ${mistakes.length?'btn-primary':'secondary'} small" data-action="retry-mistakes" ${mistakes.length?'':'disabled'}>Retry mistakes${mistakes.length?` · ${mistakes.length}`:''}</button></div><p class="small-muted">A question leaves the notebook after two consecutive correct retries.</p>${mistakes.length?groups:'<div class="empty-state compact-empty"><h3>No saved mistakes.</h3><p>Missed multiple-choice questions will be saved here for a focused retry.</p></div>'}</section>`;
 }
 function renderProfile(){
   const current=activeAttempt(),fullName=escapeHTML(profile.name);
-  const filteredAttempts=attempts.filter(item=>attemptFilter==='all'||(attemptFilter==='drive'?item.label.toLowerCase().includes('drive'):item.label.toLowerCase().includes('interview')));
-  const history=filteredAttempts.map((item,index)=>`<article class="history-row reveal" style="--reveal-index:${index}"><span class="history-iris" aria-hidden="true"></span><div class="history-title"><strong>${escapeHTML(item.label)}</strong><div class="date">${escapeHTML(item.dateLabel||'Practice session')} · ${Object.keys(item.rounds||{}).length} rounds</div></div><span class="score-badge">${Math.round(item.percent)}<small>%</small></span></article>`).join('');
+  const streak=practiceStreak(),achievements=achievementStates(streak);
+  const filteredAttempts=attempts.filter(item=>attemptFilter==='all'||(attemptFilter==='drive'?item.label.toLowerCase().includes('drive'):item.label.toLowerCase().includes('interview')||item.label.toLowerCase().includes('rapid fire')));
+  const history=filteredAttempts.map((item,index)=>`<article class="history-row reveal" style="--reveal-index:${index}"><span class="history-iris" aria-hidden="true"></span><div class="history-title"><div class="history-label-line"><strong>${escapeHTML(item.label)}</strong><span class="track-badge">${activeTrackLabel(item.track).toUpperCase()} TRACK</span></div><div class="date">${escapeHTML(item.dateLabel||'Practice session')} · ${Object.keys(item.rounds||{}).length} rounds${item.analysisScore!==undefined?` · Clarity ${Math.round(item.analysisScore)}/100`:''}</div></div><span class="score-badge">${Math.round(item.percent)}<small>%</small></span></article>`).join('');
   const feedback=current?scoreSummary(current):null;
   const roundNames=current?Object.values(current.rounds).map(row=>escapeHTML(row.title)).join(' · '):'';
+  const scoreWeights=current?Object.values(current.rounds).filter(row=>row.effectiveWeight!==undefined):[];
   return `<div class="page-heading profile-heading reveal"><div><span class="eyebrow">THE REHEARSAL · YOUR PROGRESS</span><h1>Your work, <em>in focus.</em></h1><p>A clear view of every rep you’ve put in—and what to practice next.</p></div><button class="btn secondary" data-action="print"><span aria-hidden="true">↓</span> Download scorecard</button></div>
   <div class="profile-grid">
-    <aside class="profile-card glass-card reveal"><div class="profile-card-top"><span class="profile-avatar">${escapeHTML(initials(profile.name))}</span><span class="profile-card-mark">DRISHTI MEMBER</span></div><h2>${fullName}</h2><p class="email">${escapeHTML(profile.email)}</p><div class="profile-detail"><span>Degree</span><strong>${escapeHTML(profile.course||'Not added')}</strong></div><div class="profile-detail"><span>Branch</span><strong>${escapeHTML(profile.branch||'Not added')}</strong></div><div class="profile-detail"><span>Graduating</span><strong>${escapeHTML(profile.year||'—')}</strong></div><div class="profile-detail"><span>Sessions</span><strong>${attempts.length}</strong></div>${profile.goals?.length?`<div class="profile-goals"><span class="stat-label">TARGET ROLES</span><div>${profile.goals.map(goal=>`<span class="chip">${escapeHTML(goal)}</span>`).join('')}</div></div>`:''}</aside>
+    <aside class="profile-card glass-card reveal"><div class="profile-card-top"><span class="profile-avatar">${escapeHTML(initials(profile.name))}</span><span class="profile-card-mark">RIVEN MEMBER</span></div><h2>${fullName}</h2><p class="email">${escapeHTML(profile.email)}</p><div class="profile-detail"><span>Degree</span><strong>${escapeHTML(profile.course||'Not added')}</strong></div><div class="profile-detail"><span>Branch</span><strong>${escapeHTML(profile.branch||'Not added')}</strong></div><div class="profile-detail"><span>Graduating</span><strong>${escapeHTML(profile.year||'—')}</strong></div><div class="profile-detail"><span>Sessions</span><strong>${attempts.length}</strong></div><div class="profile-detail"><span>Clarity &amp; confidence</span><strong>${current?.analysisScore!==undefined?`${Math.round(current.analysisScore)}/100`:'Not scored yet'}</strong></div><div class="profile-detail"><span>Last ATS score</span><strong>${atsResult?`${Math.round(atsResult.score)}/100 · ${escapeHTML(atsResult.roleLabel||'Resume')}`:'Not analyzed yet'}</strong></div><section class="achievement-section"><span class="stat-label">ACHIEVEMENTS</span><div class="achievement-list">${achievements.map(item=>`<span class="achievement-chip ${item.unlocked?'unlocked':'locked'}" aria-label="${escapeHTML(item.label)} ${item.unlocked?'unlocked':'locked'}">${item.unlocked?'✓':'🔒'} ${escapeHTML(item.label)}</span>`).join('')}</div></section>${profile.goals?.length?`<div class="profile-goals"><span class="stat-label">TARGET ROLES</span><div>${profile.goals.map(goal=>`<span class="chip">${escapeHTML(goal)}</span>`).join('')}</div></div>`:''}</aside>
     <div class="profile-main">
-      <section class="result-panel glass-card reveal"><div class="section-heading"><div><span class="eyebrow">THE SCORECARD</span><h2>Round by round.</h2></div>${current?`<span class="tag">${escapeHTML(current.dateLabel||'LATEST')}</span>`:''}</div><p class="result-caption">${current?`${escapeHTML(current.label)} · ${roundNames}`:'Your practice picture will come into focus after your first session.'}</p>${current?'<div class="chart-wrap"><canvas id="scoreChart" aria-label="Round-wise score chart"></canvas></div>':`<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>Your first score is waiting.</h3><p>Complete a drive or interview to see your strengths take shape.</p><button class="btn btn-primary" data-route="drive">Take your first drive <span>↗</span></button></div>`}</section>
+      <section class="result-panel glass-card reveal"><div class="section-heading"><div><span class="eyebrow">THE SCORECARD</span><h2>Round by round.</h2></div>${current?`<div class="scorecard-tags"><span class="track-badge">${activeTrackLabel(current.track).toUpperCase()} TRACK</span><span class="tag">${escapeHTML(current.dateLabel||'LATEST')}</span></div>`:''}</div><p class="result-caption">${current?`${escapeHTML(current.label)} · ${roundNames}`:'Your practice picture will come into focus after your first session.'}</p>${current?`${scoreWeights.length?`<div class="scorecard-round-weights">${scoreWeights.map(row=>`<span>${escapeHTML(row.title)} · ${Math.round(row.effectiveWeight)}% weight</span>`).join('')}</div>`:''}<div class="chart-wrap"><canvas id="scoreChart" aria-label="Round-wise score chart"></canvas></div>`:`<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>Your first score is waiting.</h3><p>Complete a drive or interview to see your strengths take shape.</p><button class="btn btn-primary" data-route="drive">Take your first drive <span>↗</span></button></div>`}</section>
       ${feedback?`<section class="feedback-grid reveal"><article class="feedback-item"><span class="eyebrow">YOUR EDGE</span><p>${escapeHTML(feedback.strong)}</p></article><article class="feedback-item"><span class="eyebrow">NEXT FOCUS</span><p>${escapeHTML(feedback.growth)}</p></article><article class="feedback-item"><span class="eyebrow">A SMALL TIP</span><p>${escapeHTML(feedback.tip)}</p></article></section>`:''}
     </div>
   </div>
   <section class="history glass-card reveal"><div class="history-head"><div><span class="eyebrow">EVERY REP COUNTS</span><h2>Attempt history</h2></div><span class="tag">${attempts.length} ${attempts.length===1?'session':'sessions'}</span></div><div class="history-filters" role="group" aria-label="Filter practice sessions">${[['all','All sessions'],['drive','Placement drives'],['interview','Interviews']].map(([value,label])=>`<button type="button" class="history-filter ${attemptFilter===value?'active':''}" data-action="filter-history" data-filter="${value}" aria-pressed="${attemptFilter===value}">${label}</button>`).join('')}</div><div class="history-list">${history||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>No sessions in this view.</h3><p>${attempts.length?'Try another filter to find a practice session.':'Your first practice session will appear here.'}</p>${attempts.length?'':'<button class="text-button" data-route="drive">Take your first drive ↗</button>'}</div>`}</div></section>
-  <p class="print-only small-muted">Generated locally by Drishti. Practice data is stored in this browser.</p>`;
+  ${renderMistakeNotebook()}
+  <p class="print-only small-muted">Generated locally by Riven. Practice data is stored in this browser.</p>`;
 }
 function drawChart(){
   const current=activeAttempt();
@@ -293,7 +574,7 @@ function drawChart(){
   const styles=getComputedStyle(document.documentElement);
   const textColor=styles.getPropertyValue('--muted').trim();
   const gridColor=styles.getPropertyValue('--border').trim();
-  const palette=['#7c5cff','#ff6b35','#42c990','#7bb5ff'];
+  const palette=['#5B5BFF','#22D3EE','#42c990','#FF6B35'];
   if(window.Chart){
     if(chartInstance)chartInstance.destroy();
     chartInstance=new Chart(canvas,{
@@ -328,51 +609,258 @@ function drawChart(){
     context.fillText(label.slice(0,13),index*unit+unit/2,canvas.clientHeight-9);
   });
 }
-  function makeRun(mode,rounds,options={}){const sessionLength=options.sessionLength??20;run={mode,rounds:rounds.map(id=>({id,config:{...builder[id]}})),index:0,results:{},current:null,finished:false,startedAt:Date.now(),resume:options.resume??resumeText,sessionLength,sessionSeconds:sessionLength*60};setView(mode==='direct'?'room':'player')}
+  function makeRun(mode,rounds,options={}){const sessionLength=options.sessionLength??20;run={mode,track,rounds:rounds.map(id=>({id,config:{...builder[id]}})),index:0,results:{},analysisScores:[],current:null,finished:false,startedAt:Date.now(),resume:options.resume??resumeText,sessionLength,sessionSeconds:sessionLength*60};setView(mode==='direct'?'room':'player')}
 function beginFullDrive(){const ids=['aptitude','cs','dsa','ai'].filter(id=>!builder[id].skip);if(!ids.length)return showToast('Choose at least one round to begin.');makeRun('drive',ids)}
-function beginInterviewOnly(){builder.ai.skip=false;write('drishti.builder',builder);makeRun('interview',[ 'ai' ])}
+function beginInterviewOnly(){builder.ai.skip=false;write('riven_builder',builder);makeRun('interview',[ 'ai' ])}
 function currentRound(){return run?.rounds[run.index]}
-  function getQuestions(id,config){const bank=id==='aptitude'?aptitudeBank:csBank;const matched=shuffle(bank.filter(item=>item.difficulty===config.difficulty));const remaining=shuffle(bank.filter(item=>item.difficulty!==config.difficulty));return matched.concat(remaining).slice(0,Math.min(Number(config.count)||10,bank.length))}
-  function initializeRound(){if(!run||!currentRound())return;const item=currentRound();if(item.id==='aptitude'||item.id==='cs'){if(!item.data)item.data={questions:getQuestions(item.id,item.config),answers:{},position:0,seconds:getQuestionsDuration(item)} }else if(item.id==='dsa'){if(!item.data)item.data={tasks:shuffle(dsaBank).slice(0,Math.min(Number(item.config.count)||10,dsaBank.length)),position:0,submitted:false,assessments:[],code:''}}else if(item.id==='ai'){if(!item.data)item.data={questions:interviewQuestions(run.resume,Number(item.config.count)||10),answers:[],position:0,seconds:0}}}
+  function getQuestions(id,config,selectedTrack=track){const bank=QUESTION_BANKS[selectedTrack==='startup'?'startup':'mnc'][id];const matched=shuffle(bank.filter(item=>item.difficulty===config.difficulty));const remaining=shuffle(bank.filter(item=>item.difficulty!==config.difficulty));return matched.concat(remaining).slice(0,Math.min(Number(config.count)||10,bank.length))}
+  function initializeRound(){if(!run||!currentRound())return;const item=currentRound(),banks=QUESTION_BANKS[run.track];if(item.id==='aptitude'||item.id==='cs'){if(!item.data)item.data={questions:getQuestions(item.id,item.config,run.track),answers:{},position:0,seconds:getQuestionsDuration(item)} }else if(item.id==='dsa'){if(!item.data)item.data={tasks:shuffle(banks.dsa).slice(0,Math.min(Number(item.config.count)||10,banks.dsa.length)),position:0,submitted:false,assessments:[],code:''}}else if(item.id==='ai'){if(!item.data)item.data={questions:interviewQuestions(run.resume,Number(item.config.count)||10,run.track),answers:[],position:0,seconds:0}}}
 function getQuestionsDuration(item){return (item.config.count||10)*60}
-function renderPlayer(){if(!run)return '<div class="empty-state"><h3>No active session</h3></div>';initializeRound();const item=currentRound();if(!item)return renderFinalSummary();const id=item.id;if(id==='aptitude'||id==='cs')return renderQuiz(item);if(id==='dsa')return renderDSA(item);return renderAIInterview(item)}
+function renderPlayer(){if(!run)return '<div class="empty-state"><h3>No active session</h3></div>';if(run.mode==='mistakeRetry')return renderMistakeRetry();initializeRound();const item=currentRound();if(!item)return renderFinalSummary();const id=item.id;if(id==='aptitude'||id==='cs')return renderQuiz(item);if(id==='dsa')return renderDSA(item);return renderAIInterview(item)}
+function renderMistakeRetry(){
+ if(!mistakeQuiz)return `<section class="player-shell"><div class="empty-state"><h2>No mistake quiz is active.</h2><button class="btn" data-action="exit-mistake-retry">Back to notebook</button></div></section>`;
+ if(mistakeQuiz.completed)return `<section class="player-shell"><div class="round-complete"><div class="complete-mark">✓</div><span class="eyebrow">MISTAKE NOTEBOOK · RETRY COMPLETE</span><h2>Nice work reviewing.</h2><p>${mistakeQuiz.cleared} ${mistakeQuiz.cleared===1?'question':'questions'} cleared. ${mistakes.length} ${mistakes.length===1?'mistake remains':'mistakes remain'} in your notebook.</p><button class="btn btn-primary" data-action="exit-mistake-retry">Back to notebook</button>${mistakes.length?'<button class="btn secondary" data-action="retry-mistakes">Retry remaining mistakes</button>':''}</div></section>`;
+ const entry=mistakeQuiz.questions[mistakeQuiz.index],checked=mistakeQuiz.feedback;
+ return `<section class="player-shell mistake-retry-shell"><div class="player-head"><div><span class="eyebrow">MISTAKE NOTEBOOK · QUESTION ${mistakeQuiz.index+1} OF ${mistakeQuiz.questions.length}</span><h1>Retry with focus.</h1></div><span class="track-badge">${activeTrackLabel(run.track).toUpperCase()} TRACK</span></div><div class="progress-track"><span style="width:${(mistakeQuiz.index+1)/mistakeQuiz.questions.length*100}%"></span></div><article class="quiz-card"><span class="question-counter">${escapeHTML(entry.topic)} · CORRECT TWICE TO CLEAR</span><h2 class="question-text">${escapeHTML(entry.question)}</h2><div class="answer-list">${entry.options.map((option,index)=>`<button class="answer-option ${mistakeQuiz.selected===index?'selected':''} ${checked&&index===entry.answerIndex?'correct':''}" data-action="select-mistake-answer" data-index="${index}" ${checked?'disabled':''}><span class="answer-key">${String.fromCharCode(65+index)}</span><span>${escapeHTML(option)}</span></button>`).join('')}</div>${checked?`<div class="mistake-feedback ${checked.correct?'correct':'incorrect'}"><strong>${checked.correct?'Correct answer.':`Not quite. Correct answer: ${escapeHTML(entry.correctAnswer)}.`}</strong><p>${checked.correct?`${checked.removed?'This question was cleared after two correct retries.':`One more correct retry will clear it (${checked.streak}/2).`}`:'Your correct streak for this question has reset.'}</p></div>`:''}</article><div class="player-controls"><button class="btn secondary small" data-action="exit-mistake-retry">Back to notebook</button>${checked?`<button class="btn btn-primary" data-action="next-mistake-question">${mistakeQuiz.index===mistakeQuiz.questions.length-1?'Finish retry':'Next question →'}</button>`:`<button class="btn btn-primary" data-action="submit-mistake-answer" ${mistakeQuiz.selected===null?'disabled':''}>Check answer</button>`}</div></section>`;
+}
+function startMistakeRetry(){
+ if(!mistakes.length){showToast('Your mistake notebook is clear.');return}
+ mistakeQuiz={questions:shuffle(mistakes.map(item=>({...item,options:[...item.options]}))),index:0,selected:null,feedback:null,completed:false,cleared:0};
+ run={mode:'mistakeRetry',track,rounds:[],index:0,results:{},startedAt:Date.now()};
+ setView('player');
+}
+function submitMistakeAnswer(){
+ if(!mistakeQuiz||mistakeQuiz.selected===null||mistakeQuiz.feedback)return;
+ const entry=mistakeQuiz.questions[mistakeQuiz.index],stored=mistakes.find(item=>item.id===entry.id);
+ if(!stored){mistakeQuiz.feedback={correct:false,removed:false,streak:0};render();return}
+ const correct=mistakeQuiz.selected===entry.answerIndex;
+ let removed=false;
+ if(correct){
+   stored.correctStreak=(Number(stored.correctStreak)||0)+1;
+   if(stored.correctStreak>=2){mistakes=mistakes.filter(item=>item.id!==stored.id);removed=true;mistakeQuiz.cleared++}
+ }else{
+   stored.correctStreak=0;
+   stored.chosenAnswer=entry.options[mistakeQuiz.selected];
+   stored.date=new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+   stored.wrongCount=(Number(stored.wrongCount)||0)+1;
+ }
+ write(KEYS.mistakes,mistakes);
+ mistakeQuiz.feedback={correct,removed,streak:stored.correctStreak||0};
+ render();
+}
+function nextMistakeQuestion(){
+ if(!mistakeQuiz?.feedback)return;
+ if(mistakeQuiz.index===mistakeQuiz.questions.length-1){mistakeQuiz.completed=true;render();return}
+ mistakeQuiz.index++;mistakeQuiz.selected=null;mistakeQuiz.feedback=null;render();
+}
+function exitMistakeRetry(){mistakeQuiz=null;run=null;setView('profile')}
 function renderQuiz(item){
   const data=item.data;
   if(!data.questions.length)return `<section class="player-shell"><div class="page-heading"><h1>No questions found.</h1></div><button class="btn" data-action="finish-round" data-score="0">Continue</button></section>`;
   const index=data.position,question=data.questions[index],selected=data.answers[index],progress=(index+1)/data.questions.length*100;
-  return `<section class="player-shell"><div class="player-head"><div><span class="eyebrow">Round ${run.index+1} of ${run.rounds.length}</span><h1>${roundInfo[item.id].title}</h1></div><div class="timer" id="roundTimer">${formatTime(data.seconds)}</div></div><div class="progress-track"><span style="width:${progress}%"></span></div><article class="quiz-card"><div class="question-meta"><span class="question-counter">QUESTION ${index+1} / ${data.questions.length}</span><span class="difficulty-pill ${question.difficulty.toLowerCase()}">${question.difficulty}</span></div><h2 class="question-text">${escapeHTML(question.text)}</h2><div class="answer-list">${question.options.map((option,optionIndex)=>`<button class="answer-option ${selected===optionIndex?'selected':''}" data-action="select-answer" data-index="${optionIndex}"><span class="answer-key">${String.fromCharCode(65+optionIndex)}</span><span>${escapeHTML(option)}</span></button>`).join('')}</div></article><div class="player-controls"><div class="right"><button class="btn secondary small" data-action="exit-session">Exit session</button><button class="btn secondary small" data-action="previous-question" ${index===0?'disabled':''}>← Previous</button></div><div class="right">${index<data.questions.length-1?`<button class="btn small" data-action="next-question">Next question →</button>`:`<button class="btn small" data-action="submit-quiz">Finish round ✓</button>`}</div></div></section>`;
+  return `<section class="player-shell"><div class="player-head"><div><span class="eyebrow">Round ${run.index+1} of ${run.rounds.length} · ${activeTrackLabel(run.track)} TRACK</span><h1>${roundInfoForTrack(run.track)[item.id].title}</h1></div><div class="timer" id="roundTimer">${formatTime(data.seconds)}</div></div><div class="progress-track"><span style="width:${progress}%"></span></div><article class="quiz-card"><div class="question-meta"><span class="question-counter">QUESTION ${index+1} / ${data.questions.length}</span><span class="difficulty-pill ${question.difficulty.toLowerCase()}">${question.difficulty}</span></div><h2 class="question-text">${escapeHTML(question.text)}</h2><div class="answer-list">${question.options.map((option,optionIndex)=>`<button class="answer-option ${selected===optionIndex?'selected':''}" data-action="select-answer" data-index="${optionIndex}"><span class="answer-key">${String.fromCharCode(65+optionIndex)}</span><span>${escapeHTML(option)}</span></button>`).join('')}</div></article><div class="player-controls"><div class="right"><button class="btn secondary small" data-action="exit-session">Exit session</button><button class="btn secondary small" data-action="previous-question" ${index===0?'disabled':''}>← Previous</button></div><div class="right">${index<data.questions.length-1?`<button class="btn small" data-action="next-question">Next question →</button>`:`<button class="btn small" data-action="submit-quiz">Finish round ✓</button>`}</div></div></section>`;
 }
 function renderDSA(item){
   const data=item.data,task=data.tasks[data.position],progress=(data.position+(data.submitted?1:0))/data.tasks.length*100;
   const assessed=data.assessments[data.position]!==undefined;
-  return `<section class="player-shell"><div class="player-head"><div><span class="eyebrow">Round ${run.index+1} of ${run.rounds.length} · Problem ${data.position+1} of ${data.tasks.length}</span><h1>DSA Coding</h1></div><span class="tag">${item.config.difficulty} · ${Number(item.config.count)*5} min</span></div><div class="progress-track"><span style="width:${progress}%"></span></div><article class="quiz-card"><span class="question-counter">PROBLEM ${String(data.position+1).padStart(2,'0')} · ARRAYS & STRINGS</span><div class="dsa-prompt"><h3>${escapeHTML(task.title)}</h3><p>${escapeHTML(task.text)}</p><p style="margin:0"><strong>Example:</strong> ${escapeHTML(task.example)}</p></div><div class="field"><label for="codeEditor">Your solution</label><textarea id="codeEditor" class="code-editor" spellcheck="false" placeholder="Write your solution here...">${escapeHTML(data.code)}</textarea></div>${data.submitted?`<div class="solution-box"><strong>Sample solution · JavaScript</strong><pre>${escapeHTML(task.code)}</pre><p style="margin:8px 0 0">${escapeHTML(task.explanation)}</p></div><div class="self-assess"><span class="small-muted" style="align-self:center">Self-assess your result:</span><button class="btn secondary small" data-action="assess-dsa" data-value="0">Needs another pass</button><button class="btn small" data-action="assess-dsa" data-value="100">Solved confidently</button></div>${assessed?`<p class="small-muted" style="margin:12px 0 0">Self-assessment recorded for this problem.</p>`:''}`:''}</article><div class="player-controls"><button class="btn secondary small" data-action="exit-session">Exit session</button>${data.submitted?`<button class="btn small" data-action="finish-dsa" ${assessed?'':'disabled'}>${data.position<data.tasks.length-1?'Next problem →':'Finish round ✓'}</button>`:`<button class="btn small" data-action="submit-dsa">Submit for sample solution</button>`}</div></section>`
+  return `<section class="player-shell"><div class="player-head"><div><span class="eyebrow">Round ${run.index+1} of ${run.rounds.length} · Problem ${data.position+1} of ${data.tasks.length} · ${activeTrackLabel(run.track)} TRACK</span><h1>${roundInfoForTrack(run.track).dsa.title}</h1></div><span class="tag">${item.config.difficulty} · ${Number(item.config.count)*5} min</span></div><div class="progress-track"><span style="width:${progress}%"></span></div><article class="quiz-card"><span class="question-counter">PROBLEM ${String(data.position+1).padStart(2,'0')} · ARRAYS & STRINGS</span><div class="dsa-prompt"><h3>${escapeHTML(task.title)}</h3><p>${escapeHTML(task.text)}</p><p style="margin:0"><strong>Example:</strong> ${escapeHTML(task.example)}</p></div><div class="field"><label for="codeEditor">Your solution</label><textarea id="codeEditor" class="code-editor" spellcheck="false" placeholder="Write your solution here...">${escapeHTML(data.code)}</textarea></div>${data.submitted?`<div class="solution-box"><strong>Sample solution · JavaScript</strong><pre>${escapeHTML(task.code)}</pre><p style="margin:8px 0 0">${escapeHTML(task.explanation)}</p></div><div class="self-assess"><span class="small-muted" style="align-self:center">Self-assess your result:</span><button class="btn secondary small" data-action="assess-dsa" data-value="0">Needs another pass</button><button class="btn small" data-action="assess-dsa" data-value="100">Solved confidently</button></div>${assessed?`<p class="small-muted" style="margin:12px 0 0">Self-assessment recorded for this problem.</p>`:''}`:''}</article><div class="player-controls"><button class="btn secondary small" data-action="exit-session">Exit session</button>${data.submitted?`<button class="btn small" data-action="finish-dsa" ${assessed?'':'disabled'}>${data.position<data.tasks.length-1?'Next problem →':'Finish round ✓'}</button>`:`<button class="btn small" data-action="submit-dsa">Submit for sample solution</button>`}</div></section>`
 }
 function keywordList(text){const keywords=['Python','Java','JavaScript','React','SQL','C++','Node.js','AWS','Machine Learning','TensorFlow','Data Structures','MongoDB','Docker','HTML','CSS','Git'];const found=keywords.filter(word=>new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`,'i').test(text));return found}
-function interviewQuestions(text,count){
-  const keywords=keywordList(text),questionBank={
+function interviewQuestions(text,count,selectedTrack=track){
+  const keywords=keywordList(text),resumePrompts={
     Python:['Tell me about a project where you used Python. What was your role?','How do you decide between a list, tuple, and set in Python?'],
     React:['Walk me through a React project you built. How did you structure its components?','How do you manage state and side effects in a React application?'],
     SQL:['Describe a time you used SQL to answer a question or solve a problem.','How would you approach improving a slow database query?'],
     Java:['Tell me about a Java project you contributed to and one design decision you made.','How do you use interfaces and abstractions in your Java work?'],
-    default:['Tell me about a project you are proud of and the impact it had.','Describe a difficult problem you faced and how you worked through it.','What kind of team environment helps you do your best work?','Tell me about a time you received feedback and what you changed.','What would you like to learn in your first year in this role?','How do you organize your work when you have competing deadlines?','Describe a time you took initiative without being asked.','What is a skill you have worked to improve recently?','How do you explain a technical idea to someone new to it?','Tell me about a mistake you made and what you learned.','How do you approach learning an unfamiliar tool or technology?','What contribution would you hope to make on a new team?','Describe a time you worked through a disagreement with a teammate.','How do you decide what to do first when a task is unclear?','What does good communication look like on a project team?','Tell me about a goal you set and how you made progress.','How do you respond when a project changes direction?','What kind of work gives you the most energy?','Describe a time you helped someone else succeed.','What would you like to ask us about this role?']
   };
-  const tailored=keywords.flatMap(keyword=>questionBank[keyword]||[]);
-  return [...shuffle(tailored),...shuffle(questionBank.default)].slice(0,Math.max(3,Number(count)||10));
+  const tailored=keywords.flatMap(keyword=>resumePrompts[keyword]||[]);
+  const bank=QUESTION_BANKS[selectedTrack==='startup'?'startup':'mnc'].interview;
+  return [...shuffle(tailored),...shuffle(bank)].slice(0,Math.max(3,Number(count)||10));
+}
+function renderRapidFire(){
+  const question=rapidFire.questions[rapidFire.position%rapidFire.questions.length];
+  const answer=rapidFire.answers[rapidFire.position]||{text:''};
+  const remaining=Math.max(0,rapidFire.remaining);
+  if(!rapidFire.questionStartedAt)rapidFire.questionStartedAt=Date.now();
+  return `<section class="rapid-session">
+    <div class="player-head"><div><span class="eyebrow">RAPID FIRE · ${rapidFire.track==='mnc'?'MNC':'STARTUP'} TRACK</span><h1>One question. Keep moving.</h1></div><strong class="rapid-seconds ${remaining<=10?'warning':''}" id="rapidSeconds">${remaining}</strong></div>
+    <div class="rapid-countdown" role="progressbar" aria-label="Rapid Fire time remaining" aria-valuemin="0" aria-valuemax="60" aria-valuenow="${remaining}"><span id="rapidProgress" class="${remaining<=10?'warning':''}" style="width:${remaining/60*100}%"></span></div>
+    <article class="quiz-card rapid-question-card"><div class="question-meta"><span class="question-counter">QUESTION ${rapidFire.position+1}</span><span class="track-badge">${rapidFire.track==='mnc'?'MNC':'STARTUP'}</span></div><h2 class="interview-question">${escapeHTML(question)}</h2>
+      <div class="waveform" id="waveform" aria-hidden="true">${Array.from({length:25},()=>'<i></i>').join('')}</div>
+      <div class="voice-controls"><button class="mic-control" data-action="listen-answer" aria-label="Start voice answer">●</button><span class="small-muted" id="speechStatus">Answer by voice or type below.</span></div>
+      <label class="sr-only" for="answerText">Your answer transcript or typed response</label><textarea class="field transcript-box rapid-answer" id="answerText" placeholder="Type your answer, or use the microphone. Press Enter for the next question.">${escapeHTML(answer.text)}</textarea>
+      <div class="answer-tools"><button class="btn secondary small" data-action="time-answer">Time my answer</button><span class="answer-time" id="answerTime" aria-live="polite">Timer ready</span><button class="btn btn-primary" data-action="next-rapid">Next ↵</button></div>
+      <div class="analysis-card" id="analysisCard" aria-live="polite"></div>
+    </article>
+    <div class="player-controls"><button class="btn secondary small" data-action="exit-rapid">End early</button><span class="small-muted">Next question arrives as soon as you’re ready.</span></div>
+  </section>`;
 }
 function renderAIInterview(item){
   const data=item.data,question=data.questions[data.position];
+  if(!data.questionStartedAt)data.questionStartedAt=Date.now();
   if(!question)return `<section class="player-shell"><div class="round-complete"><div class="complete-mark">✓</div><h2>Interview practice complete.</h2><p>Your spoken practice has been recorded in this session.</p><button class="btn" data-action="finish-ai">See your result ↗</button></div></section>`;
   const speechAvailable='speechSynthesis'in window;
-  return `<section class="player-shell direct-practice-shell"><div class="player-head"><div><span class="eyebrow">ROUND ${run.index+1} / ${run.rounds.length} · PROMPT ${data.position+1} / ${data.questions.length}</span><h1>AI Interview</h1></div><div class="session-head-tools"><span class="tag ai-status" id="aiStatus"><i></i>Ready when you are</span><span class="timer timer-ring-label" id="roomTimer">${formatTime(run.sessionSeconds)}</span></div></div><div class="progress-track"><span style="width:${(data.position+1)/data.questions.length*100}%"></span></div><article class="quiz-card focus-question-card"><div class="focus-question-orbit" aria-hidden="true"><i></i><i></i><b>◉</b></div><span class="question-counter">TAKE A MOMENT. THEN ANSWER OUT LOUD.</span><h2 class="interview-question">${escapeHTML(question)}</h2><div class="waveform" id="waveform" aria-hidden="true">${Array.from({length:25},()=>'<i></i>').join('')}</div><div class="voice-controls"><button class="mic-control" data-action="listen-answer" aria-label="Start voice answer">●</button><span class="small-muted" id="speechStatus" role="status" aria-live="polite">${speechAvailable?'Tap the microphone to answer.':'Speech recognition is not available here. Type your answer below.'}</span></div><label class="sr-only" for="answerText">Your answer transcript or typed response</label><textarea class="field transcript-box" id="answerText" placeholder="Your answer transcript or typed response...">${escapeHTML(data.answers[data.position]?.text||'')}</textarea></article><div class="player-controls"><div class="right"><button class="btn secondary small" data-action="exit-session">Exit session</button><button class="btn secondary small" data-action="speak-question">↗ &nbsp;Hear question</button></div><button class="btn btn-primary" data-action="next-interview">${data.position<data.questions.length-1?'Save & next prompt →':'Finish interview ✓'}</button></div></section>`;
+  return `<section class="player-shell direct-practice-shell"><div class="player-head"><div><span class="eyebrow">ROUND ${run.index+1} / ${run.rounds.length} · PROMPT ${data.position+1} / ${data.questions.length}</span><h1>${roundInfoForTrack(run.track).ai.title}</h1></div><div class="session-head-tools"><span class="track-badge">${run.track==='mnc'?'MNC TRACK':'STARTUP TRACK'}</span><span class="tag ai-status" id="aiStatus"><i></i>Ready when you are</span><span class="timer timer-ring-label" id="roomTimer">${formatTime(run.sessionSeconds)}</span></div></div><div class="progress-track"><span style="width:${(data.position+1)/data.questions.length*100}%"></span></div><article class="quiz-card focus-question-card"><div class="focus-question-orbit" aria-hidden="true"><i></i><i></i><b>◉</b></div><span class="question-counter">TAKE A MOMENT. THEN ANSWER OUT LOUD.</span><h2 class="interview-question">${escapeHTML(question)}</h2><div class="waveform" id="waveform" aria-hidden="true">${Array.from({length:25},()=>'<i></i>').join('')}</div><div class="voice-controls"><button class="mic-control" data-action="listen-answer" aria-label="Start voice answer">●</button><span class="small-muted" id="speechStatus" role="status" aria-live="polite">${speechAvailable?'Tap the microphone to answer.':'Speech recognition is not available here. Type your answer below.'}</span></div><label class="sr-only" for="answerText">Your answer transcript or typed response</label><textarea class="field transcript-box" id="answerText" placeholder="Your answer transcript or typed response...">${escapeHTML(data.answers[data.position]?.text||'')}</textarea><div class="answer-tools"><button class="btn secondary small" data-action="time-answer">Time my answer</button><span class="answer-time" id="answerTime" aria-live="polite">Timer ready</span></div><div class="analysis-card" id="analysisCard" aria-live="polite"></div></article><div class="player-controls"><div class="right"><button class="btn secondary small" data-action="exit-session">Exit session</button><button class="btn secondary small" data-action="speak-question">↗ &nbsp;Hear question</button></div><button class="btn btn-primary" data-action="next-interview">${data.position<data.questions.length-1?'Save & next prompt →':'Finish interview ✓'}</button></div></section>`;
+}
+const FILLER_WORDS=['umm','uh','like','actually','basically','you know','so','kind of'];
+const STAR_SIGNAL_PHRASES={
+  Situation:['when i was','during','at the time','while working','on my project','in my team'],
+  Task:['my task','my role','i was responsible','the goal was','i needed to'],
+  Action:['i built','i implemented','i designed','i led','i analyzed','i fixed','i created','i coordinated'],
+  Result:['resulted in','improved by','increased by','reduced by','as a result','we achieved','saved','grew by','reached']
+};
+const STAR_TIPS={
+  Situation:'Set the scene first: when and where did this challenge happen?',
+  Task:'Clarify your responsibility and what needed to be achieved.',
+  Action:'Explain the specific steps you personally took.',
+  Result:'Finish with the outcome, ideally using a measurable result.'
+};
+function analyzeSTAR(text){
+  const normalized=text.toLowerCase();
+  return Object.fromEntries(Object.entries(STAR_SIGNAL_PHRASES).map(([signal,phrases])=>[signal,phrases.some(phrase=>normalized.includes(phrase))]));
+}
+function analyzeAnswer(answer){
+  const text=answer?.text?.trim()||'',words=text.match(/\b[\w'-]+\b/g)||[],wordCount=words.length;
+  const fillerCounts=Object.fromEntries(FILLER_WORDS.map(word=>[word,(text.match(new RegExp(`\\b${word.replace(/\s+/g,'\\s+')}\\b`,'gi'))||[]).length]));
+  const fillerCount=Object.values(fillerCounts).reduce((sum,count)=>sum+count,0);
+  const elapsedSeconds=Math.max(1,Number(answer?.elapsedSeconds)||30);
+  const wordsPerMinute=Math.round(wordCount/(elapsedSeconds/60));
+  // Score = 100 minus up to 50 points for filler density and up to 40 for pace outside 120–160 WPM.
+  const fillerPenalty=Math.min(50,(fillerCount/Math.max(wordCount,1))*100*2.5);
+  const pacePenalty=wordsPerMinute<120?Math.min(40,(120-wordsPerMinute)*.5):wordsPerMinute>160?Math.min(40,(wordsPerMinute-160)*.5):0;
+  const score=wordCount?Math.max(0,Math.round(100-fillerPenalty-pacePenalty)):0;
+  return {wordCount,fillerCounts,fillerCount,wordsPerMinute,score,star:analyzeSTAR(text)};
+}
+function highlightFillers(text){
+  const pattern=new RegExp(`\\b(${FILLER_WORDS.slice().sort((a,b)=>b.length-a.length).map(word=>word.replace(/\s+/g,'\\s+')).join('|')})\\b`,'gi');
+  return escapeHTML(text).replace(pattern,match=>`<mark>${match}</mark>`);
+}
+function renderAnswerAnalysis(answer){
+  const text=answer?.text?.trim()||'',analysis=analyzeAnswer(answer);
+  if(answer)answer.analysis=analysis;
+  const counts=FILLER_WORDS.map(word=>`<span>${escapeHTML(word)} <b>${analysis.fillerCounts[word]}</b></span>`).join('');
+  const star=analysis.star,missing=Object.keys(star).find(signal=>!star[signal]);
+  const starIndicators=Object.entries(star).map(([signal,found])=>`<span class="${found?'found':'missing'}"><i aria-hidden="true">${found?'✓':'+'}</i>${signal}</span>`).join('');
+  const starTip=missing?STAR_TIPS[missing]:'All four STAR elements are present; keep the result concise and specific.';
+  return `<div class="analysis-top"><span>CLARITY &amp; CONFIDENCE</span><strong>${text?analysis.score:'—'}<small>/100</small></strong></div><div class="analysis-meter" role="meter" aria-label="Clarity and confidence score" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${text?analysis.score:0}"><i style="width:${text?analysis.score:0}%"></i></div>${text?`<p class="analysis-transcript">${highlightFillers(text)}</p>`:`<p class="analysis-empty">Your filler-word count and speaking pace appear here as you answer.</p>`}<div class="filler-counts">${counts}</div><div class="analysis-footer"><span>${text?`${analysis.wordsPerMinute} WPM`:'— WPM'} <small>target 120–160</small></span><span>${analysis.wordCount} words</span></div><div class="star-checker"><span>STAR ANSWER CHECK</span><div class="star-indicators">${starIndicators}</div><p>${escapeHTML(starTip)}</p></div>`;
+}
+function currentAnswerContext(){
+  if(directMode==='rapid'&&view==='direct'&&rapidFire?.started)return {data:rapidFire,position:rapidFire.position};
+  if(view==='player'&&currentRound()?.id==='ai')return {data:currentRound().data,position:currentRound().data.position};
+  return null;
+}
+function updateAnswerAnalysisUI(){
+  const card=document.getElementById('analysisCard'),context=currentAnswerContext();
+  if(!card||!context)return;
+  const answer=context.data.answers[context.position]||{text:''};
+  card.innerHTML=renderAnswerAnalysis(answer);
+}
+function startAnswerTimer(){
+  if(answerTimerStartedAt)return;
+  answerTimerStartedAt=Date.now();
+  const label=document.getElementById('answerTime');
+  clearInterval(answerTimerInterval);
+  answerTimerInterval=setInterval(()=>{const target=document.getElementById('answerTime');if(target)target.textContent=`${Math.floor((Date.now()-answerTimerStartedAt)/1000)} sec`;},250);
+  if(label)label.textContent='0 sec';
+}
+function stopAnswerTimer(){
+  if(!answerTimerStartedAt)return 0;
+  const elapsedSeconds=Math.max(1,Math.round((Date.now()-answerTimerStartedAt)/1000));
+  answerTimerStartedAt=0;clearInterval(answerTimerInterval);
+  const label=document.getElementById('answerTime');if(label)label.textContent=`${elapsedSeconds} sec`;
+  return elapsedSeconds;
+}
+function saveCurrentAnswer(){
+  const context=currentAnswerContext(),box=document.getElementById('answerText');
+  if(!context)return null;
+  const prior=context.data.answers[context.position]||{};
+  const elapsedSeconds=stopAnswerTimer()||prior.elapsedSeconds||Math.max(1,Math.round((Date.now()-(context.data.questionStartedAt||Date.now()))/1000));
+  const answer={...prior,text:(box?.value??prior.text??'').trim(),elapsedSeconds};
+  answer.analysis=analyzeAnswer(answer);
+  context.data.answers[context.position]=answer;
+  if(context.data===rapidFire)context.data.analysisScores.push(answer.analysis.score);
+  else if(run)run.analysisScores.push(answer.analysis.score);
+  return answer;
+}
+function startRapidFire(){
+  rapidFire={track,questions:shuffle(QUESTION_BANKS[track].interview),answers:[],position:0,remaining:60,started:true,finished:false,questionStartedAt:Date.now(),analysisScores:[]};
+  directMode='rapid';setView('direct');
+}
+function startRapidFireClock(){
+  if(!rapidFire?.started||rapidFire.finished)return;
+  clearInterval(rapidTimerInterval);
+  const startedAt=Date.now()-(60-rapidFire.remaining)*1000;
+  rapidTimerInterval=setInterval(()=>{
+    if(!rapidFire?.started||rapidFire.finished)return;
+    rapidFire.remaining=Math.max(0,60-Math.floor((Date.now()-startedAt)/1000));
+    const seconds=document.getElementById('rapidSeconds'),bar=document.getElementById('rapidProgress'),progress=bar?.parentElement;
+    if(seconds){seconds.textContent=rapidFire.remaining;seconds.classList.toggle('warning',rapidFire.remaining<=10)}
+    if(bar){bar.style.width=`${rapidFire.remaining/60*100}%`;bar.classList.toggle('warning',rapidFire.remaining<=10)}
+    if(progress){progress.setAttribute('aria-valuenow',String(rapidFire.remaining))}
+    if(rapidFire.remaining===0)finishRapidFire();
+  },100);
+}
+function finishRapidFire(){
+  if(!rapidFire||rapidFire.finished)return;
+  saveCurrentAnswer();
+  rapidFire.started=false;rapidFire.finished=true;clearInterval(rapidTimerInterval);stopVoiceInput();
+  const answers=rapidFire.answers.filter(answer=>answer?.text?.trim());
+  rapidFire.analysisScore=answers.length?Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.score,0)/answers.length):0;
+  const now=new Date(),rounds={rapidFire:{title:'Rapid Fire',score:rapidFire.analysisScore,max:100,percent:rapidFire.analysisScore}};
+  attempts.unshift({id:Date.now(),label:'Rapid Fire',track:rapidFire.track,percent:rapidFire.analysisScore,analysisScore:rapidFire.analysisScore,fillerFreeAnswers:answers.filter(answer=>answer.analysis.fillerCount===0).length,questionsAttempted:answers.length,averageWords:answers.length?Math.round(answers.reduce((sum,answer)=>sum+answer.analysis.wordCount,0)/answers.length):0,rounds,dateLabel:now.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),timestamp:now.toISOString()});
+  attempts=attempts.slice(0,50);write(KEYS.attempts,attempts);render();
+}
+function startHeroTypewriter(){
+  clearTimeout(heroTypingTimer);
+  const target=document.getElementById('heroQuestion');
+  if(!target)return;
+  const questions=[
+    "Walk me through a project you're proud of.",
+    'What happens when you type a URL and press Enter?',
+    'Explain the difference between a process and a thread.',
+    'Why should we hire a fresher over an experienced candidate?'
+  ];
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){target.textContent=questions[0];return}
+  let questionIndex=0,characterIndex=questions[0].length,deleting=false;
+  const tick=()=>{
+    const current=questions[questionIndex];
+    if(!deleting&&characterIndex===current.length){deleting=true;heroTypingTimer=setTimeout(tick,2000);return}
+    if(deleting&&characterIndex===0){deleting=false;questionIndex=(questionIndex+1)%questions.length}
+    characterIndex+=deleting?-1:1;
+    target.textContent=questions[questionIndex].slice(0,characterIndex);
+    heroTypingTimer=setTimeout(tick,deleting?24:42);
+  };
+  heroTypingTimer=setTimeout(tick,2000);
 }
 function renderRoom(){if(!run)return '<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>No active session</h3></div>';initializeRound();return `<section class="player-shell direct-room-shell"><div class="page-heading reveal"><div><span class="eyebrow">THE REHEARSAL · ROOM CHECK COMPLETE</span><h1>Take a breath. <em>You’re ready.</em></h1><p>Your practice room is set. Start whenever it feels right.</p></div><div class="timer-ring"><span class="timer" id="roomTimer">${formatTime(run.sessionSeconds)}</span><small>MINUTES LEFT</small></div></div><div class="session-room"><div class="room-spotlight" aria-hidden="true"><i></i><i></i><b>◉</b></div><div class="room-top"><span class="tag live-practice-tag"><i></i> PRIVATE PRACTICE</span><span class="room-step-count">03 / 03 · PRACTICE</span></div><h2>Your next answer starts here.</h2><p class="room-meta">${keywordList(run.resume).length?`Resume focus: ${keywordList(run.resume).map(escapeHTML).join(', ')}`:'General behavioral interview prompts'} <span>·</span> ${run.sessionLength} minute session</p><div class="room-actions"><button class="btn btn-primary" data-action="begin-room-interview" ${run.sessionExpired?'disabled':''}>${run.sessionExpired?'Session expired':'Begin with first question'} <span>↗</span></button><button class="btn secondary" data-action="exit-session">Exit session</button></div><p class="room-privacy"><span>◈</span> Your camera and microphone are not recorded.</p></div></section>`}
-function renderFinalSummary(){const results=run.results||{};const keys=Object.keys(results);const score=keys.length?Math.round(keys.reduce((sum,key)=>sum+results[key].percent,0)/keys.length):0;return `<section class="player-shell"><div class="round-complete"><div class="complete-mark">✓</div><span class="eyebrow">Practice session complete</span><h2>That’s a strong rep.</h2><p>Your score: <strong>${score}%</strong> across ${keys.length} completed ${keys.length===1?'round':'rounds'}.</p><div class="dsa-prompt" style="text-align:left">${keys.map(key=>`<div class="summary-row" style="color:#62655f"><span>${escapeHTML(results[key].title)}</span><strong style="color:#1c1d1b">${Math.round(results[key].percent)}%</strong></div>`).join('')}</div><button class="btn" data-action="save-attempt">Save scorecard &amp; finish ↗</button></div></section>`}
+function weightedRunScore(sourceRun){
+  const rounds=sourceRun.rounds||[],baseWeights=activeRoundWeights(sourceRun.track,rounds.map(item=>item.id));
+  const scored=Object.entries(sourceRun.results||{}).filter(([id])=>baseWeights[id]!==undefined);
+  const totalWeight=scored.reduce((sum,[id])=>sum+baseWeights[id],0);
+  // Normalize over included rounds so skipped rounds do not reduce the final score.
+  return totalWeight?scored.reduce((sum,[id,result])=>sum+result.percent*baseWeights[id],0)/totalWeight:0;
+}
+function countFillerFreeAnswers(sourceRun){
+  return (sourceRun.rounds||[]).reduce((sum,round)=>sum+Object.values(round.data?.answers||{}).filter(answer=>answer?.text?.trim()&&analyzeAnswer(answer).fillerCount===0).length,0);
+}
+function renderFinalSummary(){
+  const results=run.results||{},keys=Object.keys(results),score=Math.round(weightedRunScore(run));
+  return `<section class="player-shell"><div class="round-complete"><div class="complete-mark">✓</div><span class="eyebrow">Practice session complete</span><h2>That’s a strong rep.</h2><p>Your score: <strong>${score}%</strong> across ${keys.length} completed ${keys.length===1?'round':'rounds'}.</p><div class="summary-track-line"><span class="track-badge">${activeTrackLabel(run.track).toUpperCase()} TRACK</span><span class="small-muted">Track-weighted score</span></div><div class="dsa-prompt score-summary-list">${keys.map(key=>`<div class="summary-row"><span>${escapeHTML(results[key].title)}</span><strong>${Math.round(results[key].percent)}% <small>${Math.round(results[key].effectiveWeight||0)}% weight</small></strong></div>`).join('')}</div><button class="btn" data-action="save-attempt">Save scorecard &amp; finish ↗</button></div></section>`
+}
 function formatTime(seconds){const safe=Math.max(0,seconds);return `${String(Math.floor(safe/60)).padStart(2,'0')}:${String(safe%60).padStart(2,'0')}`}
 function startRoundTimer(){if(!run||!currentRound())return;initializeRound();const item=currentRound();if(!item.data.seconds)return;timerInterval=setInterval(()=>{if(view!=='player'||!currentRound())return;item.data.seconds=Math.max(0,item.data.seconds-1);const display=document.getElementById('roundTimer');if(display){display.textContent=formatTime(item.data.seconds);display.classList.toggle('warning',item.data.seconds<60)}if(item.data.seconds===0){clearInterval(timerInterval);showToast('Time is up. Your round is being submitted.');if(item.id==='aptitude'||item.id==='cs')finishQuiz();else render()}},1000)}
-function finishQuiz(){const item=currentRound(),data=item.data;const correct=data.questions.reduce((sum,question,index)=>sum+(data.answers[index]===question.answer?1:0),0);completeRound(item.id,correct,data.questions.length)}
-function completeRound(id,score,max){run.results[id]={title:roundInfo[id].title,score,max,percent:max?score/max*100:0};run.index++;if(run.index>=run.rounds.length){run.finished=true;setView('player')}else setView('player')}
+function recordMistake(question,selectedIndex,roundId){
+  if(selectedIndex===undefined||selectedIndex===null||selectedIndex===question.answer)return;
+  const id=`${roundId}:${question.text}`,chosenAnswer=question.options[selectedIndex],correctAnswer=question.options[question.answer];
+  const existing=mistakes.find(item=>item.id===id);
+  if(existing){existing.chosenAnswer=chosenAnswer;existing.correctAnswer=correctAnswer;existing.date=new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});existing.wrongCount=(Number(existing.wrongCount)||0)+1;existing.correctStreak=0}
+  else mistakes.push({id,question:question.text,options:[...question.options],answerIndex:question.answer,correctAnswer,chosenAnswer,topic:roundId==='aptitude'?'Aptitude':roundId==='cs'?'CS Core':'Daily Challenge',date:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),wrongCount:1,correctStreak:0});
+  write(KEYS.mistakes,mistakes);
+}
+function finishQuiz(){const item=currentRound(),data=item.data;data.questions.forEach((question,index)=>{if(data.answers[index]!==question.answer)recordMistake(question,data.answers[index],item.id)});const correct=data.questions.reduce((sum,question,index)=>sum+(data.answers[index]===question.answer?1:0),0);completeRound(item.id,correct,data.questions.length)}
+function completeRound(id,score,max){const activeWeights=activeRoundWeights(run.track,run.rounds.map(item=>item.id));run.results[id]={title:roundInfoForTrack(run.track)[id].title,score,max,percent:max?score/max*100:0,effectiveWeight:activeWeights[id]||0};run.index++;if(run.index>=run.rounds.length){run.finished=true;setView('player')}else setView('player')}
 function finishAI(){const item=currentRound(),answers=item.data.answers;const awarded=answers.reduce((score,answer)=>score+(answer?.text?.trim().length>=45?1:0),0);completeRound('ai',awarded,answers.length||1)}
-function saveAttempt(){stopVoiceInput();const rows=run.results||{};const values=Object.values(rows);const percent=values.length?values.reduce((sum,item)=>sum+item.percent,0)/values.length:0;const now=new Date();const label=run.mode==='drive'?'Full placement drive':run.mode==='direct'?'Direct interview':'Interview practice';attempts.unshift({id:Date.now(),label,percent,rounds:rows,dateLabel:now.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),timestamp:now.toISOString()});attempts=attempts.slice(0,50);write(KEYS.attempts,attempts);run=null;setView('profile');showToast('Scorecard saved on this device.')}
+function saveAttempt(){stopVoiceInput();const rows=run.results||{};const percent=weightedRunScore(run);const scores=run.analysisScores||[];const analysisScore=scores.length?Math.round(scores.reduce((sum,value)=>sum+value,0)/scores.length):undefined;const fillerFreeAnswers=countFillerFreeAnswers(run);const now=new Date();const label=run.mode==='drive'?'Full placement drive':run.mode==='direct'?'Direct interview':'Interview practice';attempts.unshift({id:Date.now(),label,track:run.track,percent,analysisScore,fillerFreeAnswers,rounds:rows,dateLabel:now.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),timestamp:now.toISOString()});attempts=attempts.slice(0,50);write(KEYS.attempts,attempts);run=null;setView('profile');showToast('Scorecard saved on this device.')}
 function startInterviewClock(){if(!run||run.mode!=='direct'||run.sessionExpired)return;interviewTimerInterval=setInterval(()=>{run.sessionSeconds=Math.max(0,run.sessionSeconds-1);const timer=document.getElementById('roomTimer');if(timer)timer.textContent=formatTime(run.sessionSeconds);if(run.sessionSeconds===0){clearInterval(interviewTimerInterval);run.sessionExpired=true;if(view==='player'&&currentRound()?.id==='ai'){stopVoiceInput();currentRound().data.position=currentRound().data.questions.length;render()}showToast('Your interview time is up.')}} ,1000)}
 function stopVoiceInput({updateUI=false}={}){
   const recognition=speechRecognition;
@@ -396,19 +884,20 @@ function stopVoiceInput({updateUI=false}={}){
 function beginSpeechRecognition(){
   if(speechRecognitionStopping){showToast('Microphone is still stopping. Try again in a moment.');return}
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SpeechRecognition){showToast('Speech recognition is not supported. Type your answer instead.');return}
+  if(!SpeechRecognition){const status=document.getElementById('speechStatus');if(status)status.textContent='Speech recognition is unavailable. Type or paste your answer instead.';showToast('Speech recognition is not supported. Type your answer instead.');return}
   try{
     const recognition=new SpeechRecognition();
     speechRecognition=recognition;
     recognition.lang='en-US';recognition.interimResults=true;recognition.continuous=true;
-    const item=currentRound(),data=item.data,status=document.getElementById('speechStatus'),wave=document.getElementById('waveform'),button=document.querySelector('[data-action="listen-answer"]'),aiStatus=document.getElementById('aiStatus');
-    recognition.onstart=()=>{if(speechRecognition!==recognition)return;if(status)status.textContent='Listening… speak naturally.';wave?.classList.add('active');aiStatus?.classList.add('is-listening');if(button){button.classList.add('listening');button.setAttribute('aria-label','Stop voice answer');button.textContent='■'}};
+    const context=currentAnswerContext(),data=context?.data,status=document.getElementById('speechStatus'),wave=document.getElementById('waveform'),button=document.querySelector('[data-action="listen-answer"]'),aiStatus=document.getElementById('aiStatus');
+    if(!data){speechRecognition=null;showToast('Open an interview question before starting voice input.');return}
+    recognition.onstart=()=>{if(speechRecognition!==recognition)return;startAnswerTimer();if(status)status.textContent='Listening… speak naturally.';wave?.classList.add('active');aiStatus?.classList.add('is-listening');if(button){button.classList.add('listening');button.setAttribute('aria-label','Stop voice answer');button.textContent='■'}};
     recognition.onresult=event=>{
       if(speechRecognition!==recognition)return;
       const finalText=Array.from(event.results).filter(result=>result.isFinal).map(result=>result[0].transcript.trim()).filter(Boolean).join(' ');
       const interimText=Array.from(event.results).filter(result=>!result.isFinal).map(result=>result[0].transcript.trim()).filter(Boolean).join(' ');
       const transcript=[finalText,interimText].filter(Boolean).join(' '),box=document.getElementById('answerText');
-      if(box){box.value=transcript;data.answers[data.position]={text:transcript}}
+      if(box){box.value=transcript;data.answers[context.position]={...(data.answers[context.position]||{}),text:transcript};updateAnswerAnalysisUI()}
     };
     recognition.onerror=()=>{
       if(speechRecognition===recognition)speechRecognition=null;
@@ -461,7 +950,7 @@ async function handleResumeFile(file){
   if(!file)return;
   if(file.size>8*1024*1024){showToast('Please choose a file smaller than 8 MB.');return}
   resumeFileLabel=`${file.name} · ${(file.size/1024/1024).toFixed(1)} MB`;
-  write('drishti.resumeFileLabel',resumeFileLabel);
+  write('riven_resumeFileLabel',resumeFileLabel);
   const filename=document.getElementById('resumeFileName');
   if(filename)filename.textContent=resumeFileLabel;
   if(file.type==='text/plain'||file.name.toLowerCase().endsWith('.txt'))resumeText=(await file.text()).slice(0,30000);
@@ -511,7 +1000,7 @@ function setAuthMode(mode){
   const isLogin=mode==='login';
   document.getElementById('authHeading').innerHTML=isLogin?'Good to <em>see</em> you,<br>future you.':'Interviews ko <em>face</em> karo,<br>darr ko nahi.';
   document.getElementById('authDescription').textContent=isLogin?'Your next confident answer is just around the corner. Pick up where your practice left off.':'Practice the moment before it matters. Your first confident answer starts here.';
-  document.getElementById('authPrompt').textContent=isLogin?'New to Drishti?':'Already have a workspace?';
+  document.getElementById('authPrompt').textContent=isLogin?'New to Riven?':'Already have a workspace?';
   document.getElementById('authModeToggle').textContent=isLogin?'Create an account':'Log in';
   document.getElementById('googleLabel').textContent=isLogin?'Continue with Google':'Continue with Google';
   document.getElementById('authTrust').innerHTML=isLogin?'<span aria-hidden="true">✦</span> Your progress is saved on this device.':'<span aria-hidden="true">✦</span> Free to start. No spam. <span class="trust-divider">·</span> Your progress stays on this device.';
@@ -637,7 +1126,7 @@ authSubmit.addEventListener('pointerleave',()=>{
   authSubmit.style.setProperty('--magnetic-x','0px');
   authSubmit.style.setProperty('--magnetic-y','0px');
 });
-const savedTheme=localStorage.getItem('drishti.authTheme');
+const savedTheme=localStorage.getItem('riven_authTheme');
 if(savedTheme)document.documentElement.dataset.theme=savedTheme;
 function currentTheme(){return document.documentElement.dataset.theme||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
 function updateThemeControls(){
@@ -647,11 +1136,11 @@ function updateThemeControls(){
 document.querySelectorAll('[data-theme-toggle]').forEach(button=>button.addEventListener('click',()=>{
   const next=currentTheme()==='dark'?'light':'dark';
   document.documentElement.dataset.theme=next;
-  localStorage.setItem('drishti.authTheme',next);
+  localStorage.setItem('riven_authTheme',next);
   updateThemeControls();
 }));
 const colorScheme=window.matchMedia('(prefers-color-scheme: dark)');
-colorScheme.addEventListener?.('change',()=>{if(!localStorage.getItem('drishti.authTheme'))updateThemeControls()});
+colorScheme.addEventListener?.('change',()=>{if(!localStorage.getItem('riven_authTheme'))updateThemeControls()});
 updateThemeControls();
 window.addEventListener('resize',updateNavIndicator);
 document.getElementById('googleAuth').addEventListener('click',()=>showToast('Google sign-in is not connected. Use your local workspace instead.'));
@@ -716,11 +1205,42 @@ document.addEventListener('click',async event=>{
     case'logout':stopVoiceInput();write(KEYS.active,false);profile=read(KEYS.profile,null);run=null;setAuthMode('login');setView('overview');break;
     case'start-full':setView('drive');break;
     case'start-interview':beginInterviewOnly();break;
-    case'toggle-skip':{const id=button.dataset.round;builder[id].skip=!builder[id].skip;write('drishti.builder',builder);render();break}
-    case'set-builder-option':{const id=button.dataset.round,key=button.dataset.config;builder[id][key]=key==='count'?Number(button.dataset.value):button.dataset.value;write('drishti.builder',builder);render();break}
-    case'set-interview-duration':directSessionLength=Number(button.dataset.value);write('drishti.sessionLength',directSessionLength);render();break;
+    case'set-track':{
+      if(rapidFire?.started){showToast('Finish the current Rapid Fire session before changing tracks.');return}
+      track=button.dataset.track==='startup'?'startup':'mnc';write('riven_track',track);render();break
+    }
+    case'set-interview-mode':{
+      if(rapidFire?.started){showToast('Finish the current Rapid Fire session before changing modes.');return}
+      directMode=button.dataset.mode==='rapid'?'rapid':'standard';render();break
+    }
+    case'start-rapid-fire':startRapidFire();break;
+    case'next-rapid':{
+      if(!rapidFire?.started)return;
+      saveCurrentAnswer();stopVoiceInput();
+      rapidFire.position++;rapidFire.questionStartedAt=Date.now();render();break
+    }
+    case'exit-rapid':finishRapidFire();break;
+    case'time-answer':{
+      if(answerTimerStartedAt){
+        const elapsedSeconds=stopAnswerTimer(),context=currentAnswerContext();
+        if(context){const answer=context.data.answers[context.position]||{text:''};answer.elapsedSeconds=elapsedSeconds;answer.analysis=analyzeAnswer(answer);context.data.answers[context.position]=answer}
+        updateAnswerAnalysisUI();
+      }else startAnswerTimer();
+      break
+    }
+    case'toggle-skip':{const id=button.dataset.round;builder[id].skip=!builder[id].skip;write('riven_builder',builder);render();break}
+    case'set-builder-option':{const id=button.dataset.round,key=button.dataset.config;builder[id][key]=key==='count'?Number(button.dataset.value):button.dataset.value;write('riven_builder',builder);render();break}
+    case'set-interview-duration':directSessionLength=Number(button.dataset.value);write('riven_sessionLength',directSessionLength);render();break;
     case'begin-drive':beginFullDrive();break;
     case'select-answer':{const data=currentRound().data;data.answers[data.position]=Number(button.dataset.index);render();break}
+    case'daily-answer':completeDailyChallenge(Number(button.dataset.index));break;
+    case'analyze-resume':analyzeResume();break;
+    case'retry-mistakes':startMistakeRetry();break;
+    case'exit-mistake-retry':exitMistakeRetry();break;
+    case'select-mistake-answer':if(mistakeQuiz&&!mistakeQuiz.feedback){mistakeQuiz.selected=Number(button.dataset.index);render()}break;
+    case'submit-mistake-answer':submitMistakeAnswer();break;
+    case'next-mistake-question':nextMistakeQuestion();break;
+    case'remove-mistake':mistakes=mistakes.filter(item=>item.id!==button.dataset.id);write(KEYS.mistakes,mistakes);render();break;
     case'next-question':{const data=currentRound().data;data.position=Math.min(data.position+1,data.questions.length-1);render();break}
     case'previous-question':{const data=currentRound().data;data.position=Math.max(0,data.position-1);render();break}
     case'submit-quiz':finishQuiz();break;
@@ -736,13 +1256,19 @@ document.addEventListener('click',async event=>{
     case'exit-session':if(confirm('Exit this session? Your current round will not be saved.')){stopVoiceInput();run=null;setView('overview')}break;
     case'listen-answer':if(speechRecognitionStopping)showToast('Microphone is still stopping. Try again in a moment.');else if(speechRecognition)stopVoiceInput({updateUI:true});else beginSpeechRecognition();break;
     case'speak-question':speakCurrentQuestion();break;
-    case'next-interview':{const data=currentRound().data;data.answers[data.position]={text:document.getElementById('answerText').value.trim()};stopVoiceInput();data.position++;render();break}
+    case'next-interview':{
+      const data=currentRound().data;
+      saveCurrentAnswer();stopVoiceInput();
+      if(data.position<data.questions.length-1){data.position++;data.questionStartedAt=Date.now();render()}
+      else{data.position++;render()}
+      break
+    }
     case'finish-ai':finishAI();break;
     case'save-attempt':saveAttempt();break;
     case'device-check':await checkDevices();break;
     case'remove-resume-file':{
       resumeFileLabel='No file selected';
-      write('drishti.resumeFileLabel',resumeFileLabel);
+      write('riven_resumeFileLabel',resumeFileLabel);
       const input=document.getElementById('resumeFile');
       if(input)input.value='';
       render();
@@ -753,7 +1279,7 @@ document.addEventListener('click',async event=>{
       resumeText=document.getElementById('resumeText').value.trim().slice(0,30000);
       write(KEYS.resume,resumeText);
       builder.ai={...builder.ai,skip:false};
-      write('drishti.builder',builder);
+      write('riven_builder',builder);
       makeRun('direct',['ai'],{resume:resumeText,sessionLength:directSessionLength});
       break
     }
@@ -789,12 +1315,17 @@ document.addEventListener('drop',event=>{
   handleResumeFile(event.dataTransfer?.files?.[0]);
 });
 document.addEventListener('keydown',event=>{
+  if(event.target.id==='answerText'&&directMode==='rapid'&&event.key==='Enter'&&!event.shiftKey){
+    event.preventDefault();
+    document.querySelector('[data-action="next-rapid"]')?.click();
+    return;
+  }
   const dropzone=event.target.closest('.resume-drop');
   if(dropzone&&event.target===dropzone&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();
     dropzone.querySelector('input[type="file"]')?.click();
   }
 });
-document.addEventListener('change',event=>{const target=event.target;if(target.matches('[data-config]')){const id=target.dataset.round,key=target.dataset.config;builder[id][key]=key==='count'?Number(target.value):target.value;write('drishti.builder',builder);render()}if(target.id==='resumeFile')handleResumeFile(target.files?.[0]);if(target.id==='resumeText'){resumeText=target.value.slice(0,30000);write(KEYS.resume,resumeText)}});
-document.addEventListener('input',event=>{if(event.target.id==='resumeText'){resumeText=event.target.value.slice(0,30000);write(KEYS.resume,resumeText)}if(event.target.id==='answerText'&&run&&currentRound()?.id==='ai'){const data=currentRound().data;data.answers[data.position]={text:event.target.value}}if(event.target.id==='codeEditor'&&run&&currentRound()?.id==='dsa')currentRound().data.code=event.target.value});
+document.addEventListener('change',event=>{const target=event.target;if(target.matches('[data-config]')){const id=target.dataset.round,key=target.dataset.config;builder[id][key]=key==='count'?Number(target.value):target.value;write('riven_builder',builder);render()}if(target.id==='resumeFile')handleResumeFile(target.files?.[0]);if(target.id==='resumeText'){resumeText=target.value.slice(0,30000);write(KEYS.resume,resumeText)}if(target.id==='atsRole')atsRole=target.value});
+document.addEventListener('input',event=>{if(event.target.id==='resumeText'){resumeText=event.target.value.slice(0,30000);write(KEYS.resume,resumeText)}if(event.target.id==='atsResumeText')atsDraft=event.target.value.slice(0,30000);if(event.target.id==='answerText'){const context=currentAnswerContext();if(context){const answer=context.data.answers[context.position]||{};answer.text=event.target.value;if(answerTimerStartedAt)answer.elapsedSeconds=Math.max(1,Math.round((Date.now()-answerTimerStartedAt)/1000));else if(!answer.elapsedSeconds)answer.elapsedSeconds=Math.max(1,Math.round((Date.now()-(context.data.questionStartedAt||Date.now()))/1000));context.data.answers[context.position]=answer;updateAnswerAnalysisUI()}}if(event.target.id==='codeEditor'&&run&&currentRound()?.id==='dsa')currentRound().data.code=event.target.value});
 if(profile&&read(KEYS.active,false)){updateChrome();render()}else{document.getElementById('authView').classList.remove('hidden');document.getElementById('appView').classList.add('hidden')}

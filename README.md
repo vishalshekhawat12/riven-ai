@@ -1,74 +1,53 @@
-# Drishti
+# Riven
 
-<p align="center">
-	<strong>Prepare with purpose. Walk into your placement drive ready.</strong><br>
-	A browser-based placement preparation studio for college students.
-</p>
+Riven is a browser-based placement-preparation and mock-interview platform for students. It brings placement-drive practice, focused interview drills, voice or text answers, and local progress tracking into one responsive workspace, helping you sharpen your edge before the real round.
 
-<p align="center">
-	<a href="https://vishalshekhawat12.github.io/Drishti-ai/">Live Demo</a>
-	&nbsp;·&nbsp;
-	<a href="https://github.com/vishalshekhawat12/Drishti-ai">Source Code</a>
-</p>
+## Features
 
-<p align="center">
-	<img src="https://img.shields.io/badge/HTML-5-E34F26?logo=html5&logoColor=white" alt="HTML5">
-	<img src="https://img.shields.io/badge/CSS-3-1572B6?logo=css3&logoColor=white" alt="CSS3">
-	<img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=111" alt="Vanilla JavaScript">
-	<img src="https://img.shields.io/badge/Build%20Step-None-526b55" alt="No build step">
-</p>
+- **Placement Drive:** Configure aptitude, CS fundamentals, DSA coding, and interview rounds, then review a local scorecard.
+- **Direct Interview:** Practice with a timer, optional resume-aware prompts, speech recognition, and typed-answer fallback.
+- **60-Second Rapid Fire:** Move through track-specific questions back to back, with a live countdown and a saved session summary.
+- **Confidence and Filler-Word Counter:** Review filler words, speaking pace, and a local clarity/confidence score after answering.
+- **STAR Answer Checker:** See whether interview answers include Situation, Task, Action, and Result, with a tip for the missing part.
+- **Resume ATS Analyzer:** Paste resume text, choose a target role, and review a transparent ATS-style score, section checks, keyword chips, and five suggestions. Only the analysis result is saved.
+- **Mistake Notebook:** Missed quiz questions are grouped by topic and can be retried; a question is cleared after two consecutive correct retries.
+- **Daily Challenge and achievements:** Answer one date-picked question per day to extend your streak; earn First Drive, streak, filler-free, and ATS score badges.
+- **MNC and Startup Tracks:** Separate aptitude, CS Core, DSA, and interview question banks tailor every round. MNC scoring weights Aptitude/CS/DSA/Interview at 30/30/20/20%; Startup weights them at 10/20/35/35%. Skipped rounds are excluded and the remaining weights are normalized.
+- **Profile & Results:** View attempt history, round scores, and your latest clarity/confidence score.
+- **Theme and accessibility:** Switch between light and dark themes; reduced-motion preferences are respected.
+- **Local-first data:** Profile details, preferences, optional Direct Interview resume context, ATS analysis results, mistakes, daily challenge completions, and attempt history stay in browser storage. The ATS analyzer does not save the pasted resume text.
 
-Drishti helps students practise the moments that matter: aptitude questions, core CS concepts, coding problems, and interview answers. Configure a placement drive or open the interview studio for focused voice practice, then review your progress in one place.
+Interview prompts and scoring are practice aids generated in the browser. Riven does not provide a live AI interview service or claim to evaluate answer correctness.
 
-## What You Can Do
+## Tech Stack
 
-| Area | Includes |
-| --- | --- |
-| **Placement Drive** | Four configurable rounds: Aptitude, CS Core Subjects, DSA Coding, and AI Interview. Set difficulty and question count, or skip a round. |
-| **Aptitude & CS Core** | Randomized, difficulty-tagged multiple-choice questions, a countdown timer, answer navigation, and scored results. |
-| **DSA Coding** | Practice problems, a code editor, sample solutions, explanations, and self-assessment. |
-| **Interview Studio** | Resume-aware prompts, speech synthesis, browser speech recognition, typed-answer fallback, and a session timer. |
-| **Room Check** | Check camera and microphone permissions before starting an interview. Devices are not left active after the check. |
-| **Profile & Results** | Review round-wise scores, local practice feedback, a Chart.js scorecard, and attempt history. Print the scorecard from your browser. |
+- HTML
+- CSS
+- Vanilla JavaScript
+- Web Speech API (where supported by the browser)
 
-> Interview prompts and feedback run locally. They are practice aids, not a live AI interview service or an automated evaluation of your code.
+No framework, build step, backend, or package installation is required.
 
-## Run Locally
+## How to Run
 
-No package installation, backend, or build step is required.
+1. Download or clone the `riven-ai` project.
+2. Open `index.html` directly in a modern browser, or use the VS Code Live Server extension.
+3. Allow microphone access to use speech recognition. If it is unavailable or denied, type or paste answers instead.
 
-```bash
-git clone https://github.com/vishalshekhawat12/Drishti-ai.git
-cd Drishti-ai
-```
-
-Open `index.html` in a modern browser. You can also download the repository and open that file directly.
-
-For camera and microphone access, use HTTPS or `localhost` and grant the browser permission when prompted.
+Speech recognition may require `localhost` or a secure HTTPS origin, depending on the browser.
 
 ## Project Structure
 
 | File | Purpose |
 | --- | --- |
-| [`index.html`](index.html) | Page structure and links to the stylesheet and application script. |
-| [`style.css`](style.css) | Design tokens, component styling, and responsive layouts. |
-| [`script.js`](script.js) | Navigation, question banks, timers, scoring, interview prompts, device checks, and local data storage. |
-| [`README.md`](README.md) | Project overview and setup guide. |
+| [`index.html`](index.html) | Page structure, SVG brand mark, favicon, and stylesheet/script links. |
+| [`style.css`](style.css) | Theme variables, component styling, animations, and responsive layouts. |
+| [`script.js`](script.js) | Navigation, question banks, timers, voice input, scoring, and local storage. |
+| [`README.md`](README.md) | Project overview and run instructions. |
 
-## Data & Browser Support
+## Future Scope
 
-- Profile details, preferences, resume text, and attempt history are stored in this browser's `localStorage`; there is no backend account or cloud sync.
-- Resume text is used on-device to choose relevant prompts. PDF text extraction is best-effort; pasted text is the reliable fallback.
-- Speech features depend on browser support. When speech recognition is unavailable, you can type answers instead.
-- Camera and microphone checks require browser permission and a secure context, such as HTTPS or `localhost`.
-- Google Fonts, Chart.js, and hero images load from external services and need an internet connection.
-
-## Roadmap
-
-- Optional online storage and account sync for profiles and results.
-- More adaptive interview practice and richer feedback.
-- Additional coding problems and practice question sets.
-
-## Author
-
-**Vishal Shekhawat** · [@vishalshekhawat12](https://github.com/vishalshekhawat12)
+- Add an optional backend for account sync and persistent storage.
+- Integrate real AI scoring with transparent, explainable feedback.
+- Add native PDF parsing and richer role-specific resume diagnostics.
+- Add a leaderboard and opt-in peer challenges.

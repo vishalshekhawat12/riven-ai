@@ -3,41 +3,91 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f7f5">
+  <meta name="theme-color" content="#10101c">
   <title>Drishti | Placement preparation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:wght@600&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@1,9..144,500&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <section class="auth-wrap" id="authView">
-    <div class="auth-panel">
-      <div class="brand"><span class="brand-mark">D</span><span>drishti</span></div>
-      <h1>Your next role<br>starts here.</h1>
-      <p>Prepare with purpose. Build the composure, clarity, and confidence to walk into your placement drive ready.</p>
-      <form class="auth-form" id="authForm">
-        <div class="field" data-signup-only><label for="studentName">Full name</label><input id="studentName" name="name" placeholder="Aarav Sharma" autocomplete="name" required></div>
-        <div class="field"><label for="studentEmail">Email address</label><input id="studentEmail" name="email" type="email" placeholder="you@college.edu" autocomplete="email" required></div>
-        <div class="field" data-signup-only><label for="studentCourse">Degree / course</label><input id="studentCourse" name="course" placeholder="B.Tech" required></div>
-        <div class="field" data-signup-only><label for="studentBranch">Branch</label><input id="studentBranch" name="branch" placeholder="Computer Science" required></div>
-        <div class="field full" data-signup-only><label for="gradYear">Graduation year</label><select id="gradYear" name="year" required><option value="">Choose your graduating year</option></select></div>
-        <div class="field full"><div class="error-text" id="authError" aria-live="polite"></div><button class="btn wide" type="submit">Create my workspace <span aria-hidden="true">↗</span></button></div>
-      </form>
-      <p class="small-muted" style="margin:15px 0 0">Your profile and practice history stay on this device.</p>
-      <p class="small-muted" style="margin:10px 0 0"><span id="authPrompt">Already have a workspace?</span> <button type="button" class="text-button" id="authModeToggle">Log in</button></p>
-    </div>
-    <aside class="auth-art"><div class="auth-quote"><div class="eyebrow">A clearer way forward</div><h2>Preparation changes the room.</h2><p>Practice the moments that matter, one round at a time.</p></div></aside>
+    <main class="auth-panel">
+      <div class="auth-topline">
+        <a class="auth-brand" href="#" aria-label="Drishti home"><span class="brand-mark">D</span><span>drishti</span></a>
+        <button class="theme-toggle" id="themeToggle" data-theme-toggle type="button" aria-label="Switch color theme" title="Switch color theme"><span aria-hidden="true">☼</span></button>
+      </div>
+      <div class="auth-content">
+        <div class="auth-intro">
+          <span class="auth-kicker"><span class="live-dot"></span> YOUR NEXT CHAPTER, IN FOCUS</span>
+          <h1 id="authHeading">Interviews ko <em>face</em> karo,<br>darr ko nahi.</h1>
+          <p id="authDescription">Practice the moment before it matters. Your first confident answer starts here.</p>
+        </div>
+        <div class="auth-social-wrap">
+          <button type="button" class="google-button" id="googleAuth"><span class="google-g" aria-hidden="true">G</span><span id="googleLabel">Continue with Google</span></button>
+          <div class="auth-divider"><span>or continue with email</span></div>
+        </div>
+        <div class="stepper" id="stepper" aria-label="Signup progress">
+          <div class="stepper-track"><span id="stepProgress"></span></div>
+          <div class="stepper-labels"><span class="step-label active" data-step-label="1"><b>01</b> About you</span><span class="step-label" data-step-label="2"><b>02</b> Education</span><span class="step-label" data-step-label="3"><b>03</b> Your goals</span></div>
+        </div>
+        <form class="auth-form" id="authForm" novalidate>
+          <section class="auth-step active" data-step="1" aria-label="About you">
+            <div class="field" data-signup-only><label class="sr-only" for="studentName">Full name</label><input class="auth-input" id="studentName" name="name" placeholder=" " autocomplete="name" required><span class="floating-label">Full name</span><span class="field-error" id="nameError"></span></div>
+            <div class="field"><label class="sr-only" for="studentEmail">Email address</label><input class="auth-input" id="studentEmail" name="email" type="email" placeholder=" " autocomplete="email" required><span class="floating-label">College email address</span><span class="field-error" id="emailError"></span></div>
+            <div class="field password-field"><label class="sr-only" for="studentPassword">Password</label><input class="auth-input" id="studentPassword" name="password" type="password" placeholder=" " autocomplete="new-password" minlength="8" required><span class="floating-label">Create a password</span><button class="password-toggle" type="button" data-password-toggle="studentPassword" aria-label="Show password">Show</button><div class="password-strength" aria-live="polite"><span class="strength-track"><i></i><i></i><i></i><i></i></span><span id="strengthLabel">Use 8+ characters</span></div></div>
+            <div class="login-options hidden" id="loginOptions"><label class="remember-option"><input id="rememberMe" type="checkbox"><span>Remember me</span></label><button type="button" class="auth-inline-button" id="forgotPassword">Forgot password?</button></div>
+            <p class="local-auth-note hidden" id="localAuthNote">Local workspace only — passwords aren't stored or verified.</p>
+          </section>
+          <section class="auth-step" data-step="2" aria-label="Education" inert>
+            <p class="step-caption">A little context helps us tailor your practice.</p>
+            <div class="field"><span class="floating-label static-label">Degree</span><input type="hidden" name="course" id="studentCourse" required><button type="button" class="custom-select" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="degreeLabel" data-select="studentCourse"><span id="degreeLabel">Select your degree</span><span aria-hidden="true">⌄</span></button><div class="select-options" role="listbox" aria-label="Degree" hidden></div></div>
+            <div class="field"><span class="floating-label static-label">Branch</span><input type="hidden" name="branch" id="studentBranch" required><button type="button" class="custom-select" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="branchLabel" data-select="studentBranch"><span id="branchLabel">Select your branch</span><span aria-hidden="true">⌄</span></button><div class="select-options" role="listbox" aria-label="Branch" hidden></div></div>
+            <div class="field"><span class="floating-label static-label">Graduation year</span><input type="hidden" name="year" id="gradYear" required><button type="button" class="custom-select" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="yearLabel" data-select="gradYear"><span id="yearLabel">Select your graduating year</span><span aria-hidden="true">⌄</span></button><div class="select-options" role="listbox" aria-label="Graduation year" hidden></div></div>
+          </section>
+          <section class="auth-step" data-step="3" aria-label="Your goals" inert>
+            <p class="step-caption">What are you aiming for? Pick all that fit.</p>
+            <fieldset class="goal-fieldset"><legend>Target role</legend><div class="goal-chips"><label class="goal-chip"><input type="checkbox" name="goals" value="SDE"><span>SDE</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Data Analyst"><span>Data Analyst</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Core"><span>Core</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Product"><span>Product</span></label><label class="goal-chip"><input type="checkbox" name="goals" value="Other"><span>Other</span></label></div></fieldset>
+            <div class="field"><label class="sr-only" for="targetCompanies">Target companies</label><input class="auth-input" id="targetCompanies" name="companies" placeholder=" " autocomplete="organization"><span class="floating-label">Dream companies <small>(optional)</small></span></div>
+            <label class="terms-option"><input id="termsAccepted" type="checkbox" required><span>I agree to continue with a local-only profile.</span></label>
+            <div class="success-burst" id="successBurst" aria-hidden="true"><span>✓</span><i>✦</i><i>✧</i><i>✦</i></div>
+          </section>
+          <div class="auth-feedback" id="authError" role="alert" aria-live="polite"></div>
+          <div class="auth-actions">
+            <button type="button" class="back-button hidden" id="backButton"><span aria-hidden="true">←</span> Back</button>
+            <button class="auth-submit" id="authSubmit" type="submit"><span id="submitLabel">Continue</span><span class="submit-arrow" aria-hidden="true">↗</span></button>
+          </div>
+        </form>
+        <p class="auth-trust" id="authTrust"><span aria-hidden="true">✦</span> Free to start. No spam. <span class="trust-divider">·</span> Your progress stays on this device.</p>
+        <p class="auth-switch"><span id="authPrompt">Already have a workspace?</span> <button type="button" id="authModeToggle">Log in</button></p>
+      </div>
+    </main>
+    <aside class="auth-art" id="authArt" aria-label="A preview of Drishti interview practice">
+      <div class="art-glow art-glow-violet"></div><div class="art-glow art-glow-orange"></div><div class="art-grid"></div>
+      <div class="stage-head"><span class="stage-mark"><span></span></span><span>DRISHTI <i>STAGE 01 / 03</i></span><span class="stage-live"><b></b> LIVE PRACTICE</span></div>
+      <div class="iris-scene" aria-hidden="true"><div class="iris-ring ring-outer"></div><div class="iris-ring ring-middle"></div><div class="iris-ring ring-inner"></div><div class="iris-core"><span>D</span></div><div class="iris-spark spark-one"></div><div class="iris-spark spark-two"></div></div>
+      <div class="glass-card transcript-card"><div class="glass-card-top"><span class="mini-avatar">AI</span><span>MOCK INTERVIEW <i>•  LIVE</i></span><span class="audio-bars"><i></i><i></i><i></i><i></i></span></div><p>“Tell me about yourself<span class="typing-cursor">|</span>”</p><div class="transcript-meta"><span class="record-dot"></span> Your answer is taking shape</div></div>
+      <div class="glass-card readiness-card"><div class="readiness-ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30"></circle><circle class="readiness-progress" cx="36" cy="36" r="30"></circle></svg><span>82<small>%</small></span></div><div><span class="card-eyebrow">READINESS</span><strong>Looking sharp</strong><small>+12% this week</small></div></div>
+      <div class="glass-card code-card"><div class="code-card-top"><span><i></i><i></i><i></i></span><b>solution.js</b><span>•••</span></div><pre><span class="code-purple">function</span> <span class="code-orange">findNext</span>(<span class="code-blue">path</span>) {<br>  <span class="code-purple">return</span> <span class="code-blue">confidence</span> + <span class="code-orange">practice</span>;<br>}<span class="code-caret">▍</span></pre></div>
+      <div class="next-round-chip"><span>↗</span><span><small>NEXT UP</small>System Design round</span><b>12 min</b></div>
+      <div class="stage-caption" id="stageCaption"><span>01</span> Show up as your future self.</div>
+      <div class="login-stage-card hidden" id="loginStageCard"><span class="login-streak-icon">✳</span><div><small>YOUR LAST STREAK</small><strong id="lastStreak">3 days in a row</strong><span>One more round makes it four.</span></div><span class="streak-arrow">↗</span></div>
+      <div class="stage-footer"><span>LESS PANIC. MORE PRACTICE.</span><span>BUILT FOR YOUR NEXT BIG YES <b>✳</b></span></div>
+    </aside>
   </section>
   <div id="appView" class="hidden">
     <header class="topbar">
       <div class="topbar-inner">
-        <a class="brand" href="#overview" data-route="overview" aria-label="Drishti overview"><svg class="header-eye-logo" viewBox="0 0 32 28" aria-hidden="true"><path class="eye-upper" d="M2.5 14C6 6.8 10.7 3.3 16 3.3S26 6.8 29.5 14"/><path class="eye-lower" d="M2.5 14C6 21.2 10.7 24.7 16 24.7S26 21.2 29.5 14"/><circle cx="16" cy="14" r="3.5"/></svg><span>Drishti</span></a>
+        <a class="brand" href="#overview" data-route="overview" aria-label="Drishti overview"><svg class="header-eye-logo iris-logo" viewBox="0 0 32 28" aria-hidden="true"><path class="eye-upper" d="M2.5 14C6 6.8 10.7 3.3 16 3.3S26 6.8 29.5 14"/><path class="eye-lower" d="M2.5 14C6 21.2 10.7 24.7 16 24.7S26 21.2 29.5 14"/><circle cx="16" cy="14" r="3.5"/></svg><span>Drishti</span></a>
         <nav class="nav-tabs" aria-label="Main navigation">
+          <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
           <button class="nav-tab" data-route="overview">Overview</button><button class="nav-tab" data-route="drive">Placement Drive</button><button class="nav-tab" data-route="direct">Direct Interview</button><button class="nav-tab" data-route="profile">Profile &amp; Results</button>
         </nav>
-        <div class="user-tools"><div class="avatar" id="navAvatar">D</div><span class="user-label" id="navName"></span><button class="btn secondary small" data-action="logout">Log out</button></div>
+        <div class="user-tools">
+          <button class="theme-toggle app-theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme" title="Switch color theme"><span aria-hidden="true">◐</span></button>
+          <details class="user-menu"><summary class="user-menu-trigger"><span class="avatar" id="navAvatar">D</span><span class="user-label" id="navName"></span><span class="menu-chevron" aria-hidden="true">⌄</span></summary><div class="user-menu-panel"><button type="button" data-route="profile">Profile &amp; results</button><button type="button" data-action="logout">Log out</button></div></details>
+        </div>
       </div>
     </header>
     <main class="main" id="mainContent"></main>

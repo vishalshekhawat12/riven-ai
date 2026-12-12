@@ -111,16 +111,119 @@ const csBank=[
     ];
     const roundInfo={aptitude:{title:'Aptitude',subtitle:'Quantitative reasoning & problem solving',minutes:1,kind:'quiz'},cs:{title:'CS Core Subjects',subtitle:'Operating systems, databases & networks',minutes:1,kind:'quiz'},dsa:{title:'DSA Coding',subtitle:'Data structures & algorithmic thinking',minutes:5,kind:'dsa'},ai:{title:'AI Interview',subtitle:'Speak your reasoning with confidence',minutes:1,kind:'interview'}};
     const defaultBuilder={aptitude:{difficulty:'Medium',count:10,skip:false},cs:{difficulty:'Medium',count:10,skip:false},dsa:{difficulty:'Medium',count:10,skip:false},ai:{difficulty:'Medium',count:10,skip:false}};
-let profile=read(KEYS.profile,null),attempts=read(KEYS.attempts,[]),resumeText=read(KEYS.resume,''),directSessionLength=read('drishti.sessionLength',20),resumeFileLabel=read('drishti.resumeFileLabel','No file selected'),view='overview',authMode='signup',builder=read('drishti.builder',defaultBuilder),run=null,timerInterval=null,chartInstance=null,mediaStream=null,speechRecognition=null,speechRecognitionStopping=false,interviewTimerInterval=null;
+let profile=read(KEYS.profile,null),attempts=read(KEYS.attempts,[]),resumeText=read(KEYS.resume,''),directSessionLength=read('drishti.sessionLength',20),resumeFileLabel=read('drishti.resumeFileLabel','No file selected'),view='overview',authMode='signup',attemptFilter='all',builder=read('drishti.builder',defaultBuilder),run=null,timerInterval=null,chartInstance=null,mediaStream=null,speechRecognition=null,speechRecognitionStopping=false,interviewTimerInterval=null;
 const main=document.getElementById('mainContent');
-for(let year=new Date().getFullYear();year<=new Date().getFullYear()+7;year++){const option=document.createElement('option');option.value=year;option.textContent=year;document.getElementById('gradYear').appendChild(option)}
-function setView(next){if(view==='player'&&next!=='player'&&currentRound()?.id==='ai')stopVoiceInput();view=next;render()}
 function showToast(message){const toast=document.getElementById('toast');toast.textContent=message;toast.classList.add('show');clearTimeout(showToast.timeout);showToast.timeout=setTimeout(()=>toast.classList.remove('show'),2500)}
 function activeAttempt(){return attempts[0]||null}
 function initials(name='D'){return name.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase()}
-function updateChrome(){const loggedIn=Boolean(profile&&read(KEYS.active,false));document.getElementById('authView').classList.toggle('hidden',loggedIn);document.getElementById('appView').classList.toggle('hidden',!loggedIn);if(!loggedIn)return;document.getElementById('navAvatar').textContent=initials(profile.name);document.getElementById('navName').textContent=profile.name;document.querySelectorAll('.nav-tab').forEach(button=>button.classList.toggle('active',button.dataset.route===view))}
-function render(){clearInterval(timerInterval);clearInterval(interviewTimerInterval);updateChrome();if(!profile||!read(KEYS.active,false))return;const page={overview:renderOverview,drive:renderBuilder,direct:renderDirect,profile:renderProfile,player:renderPlayer,room:renderRoom}[view]||renderOverview;main.innerHTML=page();if(view==='player')startRoundTimer();if(view==='profile')drawChart();if(view==='room'||(view==='player'&&run?.mode==='direct'))startInterviewClock();if(view==='player'&&run?.mode==='direct'){const timer=document.querySelector('.player-head .tag');if(timer){timer.id='roomTimer';timer.className='timer';timer.textContent=formatTime(run.sessionSeconds)}}}
-function renderOverview(){const last=activeAttempt();const latestScore=last?Math.round(last.percent):null;return `<section class="hero"><div class="hero-copy"><span class="eyebrow">The work before the big day</span><h1>Walk into your drive already been there.</h1><p>Build your confidence round by round with focused practice that feels like the real thing.</p><div class="hero-actions"><button class="btn" data-action="start-full">Start full drive <span>↗</span></button><button class="btn secondary" data-action="start-interview">Interview only <span>↗</span></button></div></div><div class="hero-visual"><img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1000&q=85" alt="Students preparing together" loading="lazy"><div class="hero-stamp">YOUR NEXT<br>CHAPTER<br>STARTS NOW</div></div></section><div class="overview-grid"><section class="score-card"><div class="score-detail"><div class="score-label">Latest score</div>${last?`<div style="margin-top:9px"><span class="score-number">${latestScore}</span><span class="score-unit"> / 100</span></div><p>${escapeHTML(last.label)} · ${escapeHTML(last.dateLabel)}</p>`:`<div style="margin-top:9px"><span class="score-number">--</span><span class="score-unit"> / 100</span></div><p>Complete a practice session to see your score.</p>`}</div><div class="score-ring">${last?`${latestScore}%`:'READY'}</div></section><section class="mode-card"><div class="mode-top"><span class="mode-tag">Practice your way</span><span class="mode-icon">✳</span></div><h3>One clear next step.</h3><p>${attempts.length?`${attempts.length} practice ${attempts.length===1?'session':'sessions'} in your history. Keep building on your momentum.`:'Choose a practice mode to create your first result.'}</p><a class="inline-link" href="#profile" data-route="profile">View your progress ↗</a></section></div><h2 class="section-title">Choose a practice mode</h2><div class="overview-grid"><article class="mode-card"><div class="mode-top"><span class="mode-tag">Mode A · Full simulation</span><span class="mode-icon">⌁</span></div><h3>Full Placement Drive</h3><p>Aptitude, CS fundamentals, coding, and a spoken interview in one customizable run.</p><button class="inline-link text-button" data-action="start-full">Configure your drive ↗</button></article><article class="mode-card"><div class="mode-top"><span class="mode-tag">Mode B · Voice practice</span><span class="mode-icon">◉</span></div><h3>Voice Interview Studio</h3><p>Build answers aloud with resume-aware prompts, speech tools, and local practice feedback.</p><button class="inline-link text-button" data-action="start-interview">Enter the studio ↗</button></article></div><div class="recent-strip"><div><strong>Small practice. Strong signal.</strong><p>Each completed session adds to your scorecard.</p></div><button class="btn secondary small" data-route="profile">Open profile &amp; results</button></div>`}
+function updateNavIndicator(){
+  const nav=document.querySelector('.nav-tabs'),indicator=document.getElementById('navIndicator'),active=nav?.querySelector(`.nav-tab[data-route="${view}"]`);
+  if(!nav||!indicator||!active)return;
+  indicator.style.width=`${active.offsetWidth}px`;
+  indicator.style.transform=`translateX(${active.offsetLeft}px)`;
+}
+function updateChrome(){
+  const loggedIn=Boolean(profile&&read(KEYS.active,false));
+  document.getElementById('authView').classList.toggle('hidden',loggedIn);
+  document.getElementById('appView').classList.toggle('hidden',!loggedIn);
+  if(!loggedIn)return;
+  document.getElementById('navAvatar').textContent=initials(profile.name);
+  document.getElementById('navName').textContent=profile.name;
+  document.querySelectorAll('.nav-tab').forEach(button=>button.classList.toggle('active',button.dataset.route===view));
+  updateNavIndicator();
+}
+let revealObserver=null;
+function observePageMotion(){
+  revealObserver?.disconnect();
+  const targets=main.querySelectorAll('.reveal');
+  if(!('IntersectionObserver'in window)){targets.forEach(target=>target.classList.add('is-visible'));return}
+  revealObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+    if(entry.isIntersecting){entry.target.classList.add('is-visible');revealObserver.unobserve(entry.target)}
+  }),{threshold:.12});
+  targets.forEach(target=>revealObserver.observe(target));
+}
+function render(){
+  clearInterval(timerInterval);clearInterval(interviewTimerInterval);updateChrome();
+  if(!profile||!read(KEYS.active,false))return;
+  const page={overview:renderOverview,drive:renderBuilder,direct:renderDirect,profile:renderProfile,player:renderPlayer,room:renderRoom}[view]||renderOverview;
+  main.innerHTML=page();
+  main.classList.remove('page-enter');
+  requestAnimationFrame(()=>main.classList.add('page-enter'));
+  observePageMotion();
+  animateCounters();
+  if(view==='player')startRoundTimer();
+  if(view==='profile')drawChart();
+  if(view==='room'||(view==='player'&&run?.mode==='direct'))startInterviewClock();
+  if(view==='player'&&run?.mode==='direct'){const timer=document.getElementById('roomTimer');if(timer)timer.textContent=formatTime(run.sessionSeconds)}
+}
+function animateCounters(){
+  const counters=main.querySelectorAll('[data-count]');
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){counters.forEach(counter=>counter.textContent=`${counter.dataset.count}${counter.dataset.suffix||''}`);return}
+  counters.forEach(counter=>{
+    const target=Number(counter.dataset.count)||0;
+    const suffix=counter.dataset.suffix||'';
+    const started=performance.now();
+    const duration=650;
+    const tick=now=>{
+      const progress=Math.min(1,(now-started)/duration);
+      counter.textContent=`${Math.round(target*(1-Math.pow(1-progress,3)))}${suffix}`;
+      if(progress<1)requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+function setView(next){
+  if(view==='player'&&next!=='player'&&currentRound()?.id==='ai')stopVoiceInput();
+  document.querySelectorAll('.user-menu[open]').forEach(menu=>menu.open=false);
+  view=next;render();
+  window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+function practiceStreak(){
+  const days=new Set(attempts.map(item=>{
+    const date=new Date(item.timestamp||'');
+    if(Number.isNaN(date.getTime()))return null;
+    date.setHours(0,0,0,0);
+    return date.getTime();
+  }).filter(day=>day!==null));
+  if(!days.size)return 0;
+  const today=new Date();today.setHours(0,0,0,0);
+  let cursor=today.getTime();
+  if(!days.has(cursor))cursor-=86400000;
+  let streak=0;
+  while(days.has(cursor)){streak++;cursor-=86400000}
+  return streak;
+}
+function renderOverview(){
+  const last=activeAttempt();
+  const latestScore=last?Math.max(0,Math.min(100,Math.round(last.percent))):0;
+  const scoredRounds=Object.entries(last?.rounds||{}).sort((a,b)=>b[1].percent-a[1].percent);
+  const strongest=scoredRounds[0],growth=scoredRounds[scoredRounds.length-1];
+  const streak=practiceStreak();
+  const activity=attempts.slice(0,4).map((item,index)=>`<article class="activity-item reveal" style="--reveal-index:${index}"><span class="activity-marker">${index===0?'✳':'◌'}</span><div><strong>${escapeHTML(item.label)}</strong><small>${escapeHTML(item.dateLabel||'Practice session')}</small></div><b>${Math.round(item.percent)}%</b></article>`).join('');
+  const recommendation=last?scoreSummary(last).growth:'Start with a full drive to see which rounds feel strongest.';
+  return `<section class="stage-hero reveal">
+    <div class="stage-hero-copy"><span class="eyebrow"><span class="live-dot"></span> THE WORK BEFORE THE BIG DAY</span><h1>Walk into your drive already <em>been there.</em></h1><p>Practice the pressure in a space made for progress. One clear rep at a time.</p><div class="hero-actions"><button class="btn btn-primary" data-action="start-full">Start full drive <span>↗</span></button><button class="btn secondary" data-action="start-interview">Interview only <span>↗</span></button></div><div class="hero-note"><span class="iris-mini" aria-hidden="true"></span> A calmer way to show what you know.</div></div>
+    <div class="stage-hero-art" aria-label="Practice readiness preview"><div class="stage-orb stage-orb-violet"></div><div class="stage-orb stage-orb-coral"></div><div class="overview-iris" aria-hidden="true"><i></i><i></i><i></i><b>D</b></div>
+      <div class="overview-glass-card question-preview"><span class="preview-label"><i></i> MOCK INTERVIEW · LIVE</span><p>“Tell me about a project you’re proud of.”</p><small>Your next answer starts here <b>▍</b></small></div>
+      <div class="overview-glass-card readiness-preview"><div class="mini-progress-ring" style="--ring-value:${latestScore*3.6}deg"><span>${last?`<span data-count="${latestScore}" data-suffix="%">${latestScore}%</span>`:'—'}</span></div><div><small>READINESS</small><strong>${last?'Your latest score':'Your first rep awaits'}</strong></div></div>
+      <div class="overview-next-chip"><span>↗</span><div><small>NEXT UP</small><strong>System Design round</strong></div><b>12 min</b></div>
+    </div>
+  </section>
+  <section class="overview-stats" aria-label="Practice at a glance">
+    <article class="stat-card glass-card reveal"><span class="stat-icon iris-stat" aria-hidden="true"></span><span class="stat-label">PRACTICE STREAK</span><strong><span data-count="${streak}">${streak}</span><small> ${streak===1?'day':'days'}</small></strong><p>${streak?'Keep the rhythm going.':'Begin your streak today.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:1"><span class="stat-icon">✳</span><span class="stat-label">SESSIONS DONE</span><strong><span data-count="${attempts.length}">${attempts.length}</span><small> ${attempts.length===1?'session':'sessions'}</small></strong><p>${attempts.length?'Every rep adds up.':'Your first one is waiting.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:2"><span class="stat-icon stat-violet">↗</span><span class="stat-label">STRONGEST ROUND</span><strong class="stat-round">${strongest?escapeHTML(strongest[1].title):'—'}</strong><p>${strongest?`${Math.round(strongest[1].percent)}% · Keep building on it.`:'Your best is still ahead.'}</p></article>
+    <article class="stat-card glass-card reveal" style="--reveal-index:3"><span class="stat-icon stat-coral">◎</span><span class="stat-label">NEXT TO PRACTICE</span><strong class="stat-round">${growth?escapeHTML(growth[1].title):'Explore'}</strong><p>${growth?'A focused round can move the needle.':'Try a full drive to find your focus.'}</p></article>
+  </section>
+  <section class="overview-lower">
+    <article class="recommendation-card glass-card reveal"><div class="recommendation-top"><span class="eyebrow">ONE CLEAR NEXT STEP</span><span class="recommendation-spark">✳</span></div><div class="recommendation-score"><div class="score-orbit" style="--score-angle:${latestScore*3.6}deg"><span class="iris-core-dot"></span></div><div><h2>${last?'Build on your last rep.':'The stage is yours.'}</h2><p>${escapeHTML(recommendation)}</p></div></div><button class="btn btn-primary" data-action="${last?'start-interview':'start-full'}">${last?'Practice this round':'Start your first drive'} <span>↗</span></button></article>
+    <section class="activity-card glass-card reveal"><div class="section-heading"><div><span class="eyebrow">YOUR JOURNEY</span><h2>Recent activity</h2></div><button class="text-button" data-route="profile">View all <span>↗</span></button></div>${activity||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>Your story starts here.</h3><p>Complete a practice session and your progress will appear here.</p><button class="text-button" data-action="start-full">Take your first drive ↗</button></div>`}</section>
+  </section>
+  <section class="mode-section reveal"><div class="section-heading"><div><span class="eyebrow">CHOOSE YOUR REHEARSAL</span><h2>Practice your way.</h2></div><span class="mode-section-note">Built for your next big yes.</span></div><div class="mode-grid">
+    <article class="mode-card glass-card"><div class="mode-top"><span class="mode-tag">01 · FULL SIMULATION</span><span class="mode-icon">⌁</span></div><h3>Placement Drive</h3><p>Aptitude, CS fundamentals, coding, and a spoken interview—one focused run.</p><button class="inline-link text-button" data-route="drive">Configure your drive <span>↗</span></button></article>
+    <article class="mode-card glass-card"><div class="mode-top"><span class="mode-tag">02 · VOICE PRACTICE</span><span class="mode-icon">◉</span></div><h3>Direct Interview</h3><p>Find your voice with resume-aware prompts and thoughtful local practice feedback.</p><button class="inline-link text-button" data-route="direct">Enter the studio <span>↗</span></button></article>
+  </div></section>`;
+}
 function roundMinutes(id,config){if(config.skip)return 0;return (Number(config.count)||1)*roundInfo[id].minutes}
 function totalMinutes(){return Object.entries(builder).reduce((sum,[id,config])=>sum+roundMinutes(id,config),0)}
 function renderBuilder(){
@@ -130,22 +233,25 @@ function renderBuilder(){
     const item=builder[id],info=roundInfo[id],counts=[10,15,20];
     const difficulty=['Easy','Medium','Hard'].map(level=>`<button type="button" class="segment-button ${item.difficulty===level?'active':''}" data-action="set-builder-option" data-round="${id}" data-config="difficulty" data-value="${level}" aria-pressed="${item.difficulty===level}" ${item.skip?'disabled':''}>${level}</button>`).join('');
     const count=counts.map(value=>`<button type="button" class="segment-button count-segment ${Number(item.count)===value?'active':''}" data-action="set-builder-option" data-round="${id}" data-config="count" data-value="${value}" aria-pressed="${Number(item.count)===value}" ${item.skip?'disabled':''}>${value}</button>`).join('');
-    return `<article class="round-card ${item.skip?'skipped':''}"><div class="round-index">0${index+1}</div><div class="round-intro"><div class="round-title">${info.title}</div><div class="round-sub">${info.subtitle}</div></div><button class="skip-toggle ${item.skip?'on':''}" data-action="toggle-skip" data-round="${id}" aria-pressed="${item.skip}">${item.skip?'Skipped':'Skip round'}</button><div class="round-settings"><div class="compact-field"><span class="control-label">Difficulty</span><div class="segmented-control" role="group" aria-label="${info.title} difficulty">${difficulty}</div></div><div class="compact-field"><span class="control-label">${id==='dsa'?'Problems':id==='ai'?'Prompts':'Questions'}</span><div class="segmented-control count-control" role="group" aria-label="${info.title} ${id==='dsa'?'problems':id==='ai'?'prompts':'questions'}">${count}</div></div></div></article>`;
+    const glyph={aptitude:'◈',cs:'⌘',dsa:'⌁',ai:'◎'}[id];
+    return `<article class="round-card ${item.skip?'skipped':''} reveal" style="--round-index:${index}"><div class="round-index round-index-${id}" aria-label="Round ${index+1}"><span>${glyph}</span><small>0${index+1}</small></div><div class="round-intro"><div class="round-title">${info.title}</div><div class="round-sub">${info.subtitle}</div></div><button class="skip-toggle ${item.skip?'on':''}" data-action="toggle-skip" data-round="${id}" aria-pressed="${item.skip}">${item.skip?'Skipped':'Skip round'}</button><div class="round-settings"><div class="compact-field"><span class="control-label">Difficulty</span><div class="segmented-control" role="group" aria-label="${info.title} difficulty">${difficulty}</div></div><div class="compact-field"><span class="control-label">${id==='dsa'?'Problems':id==='ai'?'Prompts':'Questions'}</span><div class="segmented-control count-control" role="group" aria-label="${info.title} ${id==='dsa'?'problems':id==='ai'?'prompts':'questions'}">${count}</div></div></div></article>`;
   }).join('');
-  return `<div class="page-heading builder-heading"><div><span class="eyebrow">Drive builder</span><h1>Placement Drive</h1><p>Four rounds, in order. Set the pace that works for you.</p></div><div class="builder-overview"><span class="builder-overview-label">YOUR CONFIGURATION</span><div><strong>${activeCount} / 4 rounds</strong><span class="builder-overview-divider">·</span><span>◷ &nbsp;~${totalMinutes()} min</span></div></div></div><div class="builder-layout"><div class="round-list">${cards}</div><aside class="builder-summary"><div class="builder-summary-top"><span class="eyebrow">Run overview</span><span class="builder-summary-count">${activeCount} active</span></div><h3>Your run</h3>${ids.map((id,index)=>`<div class="summary-row"><span><i>${String(index+1).padStart(2,'0')}</i>${roundInfo[id].title}</span><strong>${builder[id].skip?'Skipped':`${roundMinutes(id,builder[id])} min`}</strong></div>`).join('')}<div class="summary-total"><span>Estimated time</span><strong>${totalMinutes()}<small> min</small></strong></div><button class="btn wide" data-action="begin-drive" ${activeCount===0?'disabled':''}>Start placement drive <span>↗</span></button><p class="small-muted" style="color:#bdc2bc;margin:12px 0 0">Skipped rounds are left out of your score.</p></aside></div>`;
+  return `<div class="page-heading builder-heading reveal"><div><span class="eyebrow">THE REHEARSAL · 01</span><h1>Build your <em>placement drive.</em></h1><p>Choose your pace. Your rounds are staged in order, ready when you are.</p></div><div class="builder-overview glass-card"><span class="builder-overview-label">YOUR CONFIGURATION</span><div><strong>${activeCount} / 4 rounds</strong><span class="builder-overview-divider">·</span><span>◷ &nbsp;~${totalMinutes()} min</span></div></div></div><div class="builder-layout"><div class="round-list" aria-label="Placement rounds">${cards}</div><aside class="builder-summary glass-card"><div class="builder-summary-top"><span class="eyebrow">RUN OVERVIEW</span><span class="builder-summary-count">${activeCount} active</span></div><h3>Your run.</h3>${ids.map((id,index)=>`<div class="summary-row ${builder[id].skip?'is-skipped':''}"><span><i>${String(index+1).padStart(2,'0')}</i>${roundInfo[id].title}</span><strong>${builder[id].skip?'Skipped':`${roundMinutes(id,builder[id])} min`}</strong></div>`).join('')}<div class="summary-total"><span>Estimated time</span><strong data-total-minutes>${totalMinutes()}<small> min</small></strong></div><button class="btn btn-primary wide" data-action="begin-drive" ${activeCount===0?'disabled':''}>Start placement drive <span>↗</span></button><p class="small-muted">Skipped rounds are left out of your score.</p></aside></div>`;
 }
 function renderDirect(){
   const durations=[10,20,30];
+  const hasResume=resumeFileLabel!=='No file selected';
   return `<section class="studio-shell">
-    <header class="studio-intro"><div><span class="eyebrow">Drishti · Direct Interview</span><h1>Walk in ready to be <em>understood.</em></h1><p>Bring your experience into the room. We’ll shape practice prompts around the skills and projects you share.</p></div><div class="studio-steps" aria-label="Interview setup steps"><span class="current"><i>01</i> Your story</span><span><i>02</i> Room check</span><span><i>03</i> Practice</span></div></header>
+    <header class="studio-intro reveal"><div class="studio-intro-copy"><span class="eyebrow">THE REHEARSAL · 02</span><h1>Walk in ready to be <em>understood.</em></h1><p>Bring your experience into the room. Shape a practice session around the work you’re proud of.</p><div class="studio-proof"><span class="iris-mini" aria-hidden="true"></span> Your voice. Your pace. Your next step.</div></div><div class="studio-hero-visual" aria-hidden="true"><div class="studio-iris"><i></i><i></i><b>◉</b></div><div class="studio-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="studio-steps" aria-label="Interview setup steps"><span class="current"><i>01</i> Your story</span><span><i>02</i> Room check</span><span><i>03</i> Practice</span></div></header>
     <div class="studio-workspace">
-      <section class="resume-panel"><div class="studio-panel-heading"><div><span class="studio-step-label">01 / CONTEXT</span><h2>Start with your story.</h2><p>Upload a resume or paste a short summary to make questions more relevant.</p></div><span class="studio-panel-mark">A</span></div>
-        <label class="resume-drop" for="resumeFile"><input class="resume-input" type="file" id="resumeFile" accept=".pdf,.txt,application/pdf,text/plain" aria-label="Choose a PDF or text resume"><span class="resume-upload-mark" aria-hidden="true">↑</span><strong>Choose a resume file</strong><span>PDF or TXT · Maximum 8 MB</span><small id="resumeFileName">${escapeHTML(resumeFileLabel)}</small></label>
-        <div class="resume-divider"><span>OR ADD YOUR STORY</span></div><div class="field resume-text-field"><label for="resumeText">A few lines about your experience</label><textarea id="resumeText" placeholder="Projects, tools you’ve used, and the work you’re proud of...">${escapeHTML(resumeText)}</textarea></div>
+      <section class="resume-panel glass-card reveal"><div class="studio-panel-heading"><div><span class="studio-step-label">01 / YOUR STORY</span><h2>Start with what makes you, <em>you.</em></h2><p>Upload a resume or share a few lines to make your prompts feel more relevant.</p></div><span class="studio-panel-mark">01</span></div>
+        <label class="resume-drop" for="resumeFile" tabindex="0"><input class="resume-input" type="file" id="resumeFile" accept=".pdf,.txt,application/pdf,text/plain" aria-label="Choose a PDF or text resume"><span class="resume-upload-mark" aria-hidden="true">↑</span><strong>Drop your resume here</strong><span>or browse files · PDF or TXT · Max 8 MB</span><small id="resumeFileName">${escapeHTML(resumeFileLabel)}</small></label>
+        ${hasResume?`<div class="file-chip"><span class="file-chip-icon" aria-hidden="true">▤</span><span class="file-chip-name">${escapeHTML(resumeFileLabel)}</span><button type="button" class="file-remove" data-action="remove-resume-file" aria-label="Remove resume">×</button></div>`:''}
+        <div class="resume-divider"><span>OR ADD YOUR STORY</span></div><div class="field resume-text-field"><label for="resumeText">A few lines about your experience</label><textarea id="resumeText" placeholder="Projects, tools you’ve used, and the work you’re proud of...">${escapeHTML(resumeText)}</textarea><span class="field-hint">Only used to tailor local practice prompts.</span></div>
       </section>
       <aside class="studio-sidebar">
-        <section class="studio-side-panel"><div class="studio-panel-heading"><div><span class="studio-step-label">02 / ENVIRONMENT</span><h2>Room check.</h2></div><span class="studio-panel-mark">B</span></div><div class="device-list"><div class="device-indicator" data-device="camera"><span class="device-icon" aria-hidden="true">◉</span><span>Camera</span><strong class="device-state">Not checked</strong></div><div class="device-indicator" data-device="microphone"><span class="device-icon" aria-hidden="true">⌁</span><span>Microphone</span><strong class="device-state">Not checked</strong></div></div><div class="check-status" id="deviceStatus" aria-live="polite">Check access before you enter the practice room.</div><button class="btn secondary wide" data-action="device-check">Check camera &amp; mic</button></section>
-        <section class="studio-side-panel session-panel"><div class="studio-panel-heading"><div><span class="studio-step-label">03 / SESSION</span><h2>Choose your pace.</h2></div></div><div class="duration-control" role="group" aria-label="Interview duration">${durations.map((duration,index)=>`<button type="button" class="duration-option ${directSessionLength===duration?'active':''}" data-action="set-interview-duration" data-value="${duration}" aria-pressed="${directSessionLength===duration}"><span>${duration}</span><small>${['Quick','Standard','Deep'][index]}</small></button>`).join('')}</div><p class="duration-note">${directSessionLength} minutes · You can finish whenever you’re ready.</p><button class="btn dark wide enter-room-button" data-action="enter-room">Enter interview room <span>↗</span></button></section>
+        <section class="studio-side-panel glass-card reveal"><div class="studio-panel-heading"><div><span class="studio-step-label">02 / ROOM CHECK</span><h2>Settle into your space.</h2></div><span class="studio-panel-mark">02</span></div><div class="device-list"><div class="device-indicator" data-device="camera"><span class="device-icon" aria-hidden="true">◉</span><span>Camera</span><strong class="device-state">Not checked</strong></div><div class="device-indicator" data-device="microphone"><span class="device-icon" aria-hidden="true">⌁</span><span>Microphone</span><strong class="device-state">Not checked</strong></div></div><div class="mic-level-meter" aria-hidden="true">${Array.from({length:18},(_,index)=>`<i style="--bar:${(index*7)%17+5}px"></i>`).join('')}</div><div class="check-status" id="deviceStatus" aria-live="polite">Check access before you enter the practice room.</div><button class="btn secondary wide" data-action="device-check">Check camera &amp; mic</button></section>
+        <section class="studio-side-panel session-panel glass-card reveal"><div class="studio-panel-heading"><div><span class="studio-step-label">03 / PRACTICE</span><h2>Choose your pace.</h2></div><span class="studio-panel-mark">03</span></div><div class="duration-control" role="group" aria-label="Interview duration">${durations.map((duration,index)=>`<button type="button" class="duration-option ${directSessionLength===duration?'active':''}" data-action="set-interview-duration" data-value="${duration}" aria-pressed="${directSessionLength===duration}"><span>${duration}</span><small>${['Quick','Standard','Deep'][index]}</small></button>`).join('')}</div><p class="duration-note">${directSessionLength} minutes · You can finish whenever you’re ready.</p><button class="btn btn-primary wide enter-room-button" data-action="enter-room">Enter interview room <span>↗</span></button></section>
         <p class="studio-privacy"><span aria-hidden="true">◈</span> Resume text stays on this device. No audio is saved.</p>
       </aside>
     </div>
@@ -160,8 +266,68 @@ function scoreSummary(attempt){
   const growth=rows.length===1?'Complete another round to compare areas of focus.':tied?'Your scores are even across rounds. Try a higher difficulty to find your next growth area.':`Give ${roundInfo[worst[0]]?.title||worst[0]} another pass (${Math.round(worst[1].percent)}%).`;
   return {strong:`${roundInfo[best[0]]?.title||best[0]} is a strength (${Math.round(best[1].percent)}%).`,growth,tip:'Review missed concepts, then try a different difficulty.'};
 }
-function renderProfile(){const current=activeAttempt();const fullName=escapeHTML(profile.name);const history=attempts.length?attempts.map(item=>`<article class="history-row"><div><strong>${escapeHTML(item.label)}</strong><div class="date">${escapeHTML(item.dateLabel)}</div></div><div class="history-meta">${Object.keys(item.rounds||{}).length} scored rounds</div><div class="history-score">${Math.round(item.percent)}%</div></article>`).join(''):'<div class="empty-state"><span class="empty-icon">◷</span><h3>No scorecard generated yet</h3><p>Your scorecard and attempt history will appear here after your first completed practice session.</p></div>';const feedback=current?scoreSummary(current):null;const roundNames=current?Object.values(current.rounds).map(row=>escapeHTML(row.title)).join(' · '):'';return `<div class="page-heading"><div><span class="eyebrow">Your progress</span><h1>Profile &amp; results.</h1><p>One place to see what’s working and where to focus next.</p></div><button class="btn secondary" data-action="print">↓ &nbsp;Download scorecard</button></div><div class="profile-grid"><aside class="profile-card"><div class="profile-avatar">${initials(profile.name)}</div><h2>${fullName}</h2><p class="email">${escapeHTML(profile.email)}</p><div class="profile-detail"><span>Course</span><strong>${escapeHTML(profile.course)}</strong></div><div class="profile-detail"><span>Branch</span><strong>${escapeHTML(profile.branch)}</strong></div><div class="profile-detail"><span>Graduating</span><strong>${escapeHTML(profile.year)}</strong></div><div class="profile-detail"><span>Sessions</span><strong>${attempts.length}</strong></div></aside><div><section class="result-panel"><h2>Practice scorecard</h2><p class="result-caption">${current?`${escapeHTML(current.label)} · ${escapeHTML(current.dateLabel)} · ${roundNames}`:'Round-wise performance from your latest completed session.'}</p>${current?'<div class="chart-wrap"><canvas id="scoreChart" aria-label="Round-wise score chart"></canvas></div>':'<div class="empty-state"><span class="empty-icon">◌</span><h3>No scorecard generated yet</h3><p>Finish a placement drive or interview practice to see your round-wise results here.</p></div>'}</section>${feedback?`<section class="feedback-grid"><div class="feedback-item"><strong>Strength</strong><p>${escapeHTML(feedback.strong)}</p></div><div class="feedback-item"><strong>Growth area</strong><p>${escapeHTML(feedback.growth)}</p></div><div class="feedback-item"><strong>Next tip</strong><p>${escapeHTML(feedback.tip)}</p></div></section>`:''}</div></div><section class="history"><div class="history-head"><h2>Attempt history</h2><span class="tag">${attempts.length} ${attempts.length===1?'attempt':'attempts'}</span></div><div class="history-list">${history}</div></section><p class="print-only small-muted">Generated locally by Drishti. Practice data is stored in this browser.</p>`}
-function drawChart(){const current=activeAttempt();if(!current)return;const labels=Object.values(current.rounds).map(row=>row.title);const values=Object.values(current.rounds).map(row=>Math.round(row.percent));const canvas=document.getElementById('scoreChart');if(!canvas)return;if(window.Chart){if(chartInstance)chartInstance.destroy();chartInstance=new Chart(canvas,{type:'bar',data:{labels,datasets:[{label:'Score (%)',data:values,backgroundColor:['#c8582f','#526b55','#d2a18c','#252a26'],borderRadius:7,maxBarThickness:48}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,max:100,ticks:{stepSize:25,color:'#85877f'},grid:{color:'#ecece8'}},x:{ticks:{color:'#5d605a'},grid:{display:false}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:context=>`${context.raw}%`}}}}});return}const context=canvas.getContext('2d');const width=canvas.width=canvas.clientWidth*devicePixelRatio;const height=canvas.height=canvas.clientHeight*devicePixelRatio;context.scale(devicePixelRatio,devicePixelRatio);const unit=canvas.clientWidth/labels.length;labels.forEach((label,index)=>{const barHeight=(values[index]/100)*(canvas.clientHeight-45);context.fillStyle='#c8582f';context.fillRect(index*unit+unit*.25,canvas.clientHeight-28-barHeight,unit*.5,barHeight);context.fillStyle='#555';context.font='11px Inter';context.textAlign='center';context.fillText(label.slice(0,13),index*unit+unit/2,canvas.clientHeight-9)})}
+function renderProfile(){
+  const current=activeAttempt(),fullName=escapeHTML(profile.name);
+  const filteredAttempts=attempts.filter(item=>attemptFilter==='all'||(attemptFilter==='drive'?item.label.toLowerCase().includes('drive'):item.label.toLowerCase().includes('interview')));
+  const history=filteredAttempts.map((item,index)=>`<article class="history-row reveal" style="--reveal-index:${index}"><span class="history-iris" aria-hidden="true"></span><div class="history-title"><strong>${escapeHTML(item.label)}</strong><div class="date">${escapeHTML(item.dateLabel||'Practice session')} · ${Object.keys(item.rounds||{}).length} rounds</div></div><span class="score-badge">${Math.round(item.percent)}<small>%</small></span></article>`).join('');
+  const feedback=current?scoreSummary(current):null;
+  const roundNames=current?Object.values(current.rounds).map(row=>escapeHTML(row.title)).join(' · '):'';
+  return `<div class="page-heading profile-heading reveal"><div><span class="eyebrow">THE REHEARSAL · YOUR PROGRESS</span><h1>Your work, <em>in focus.</em></h1><p>A clear view of every rep you’ve put in—and what to practice next.</p></div><button class="btn secondary" data-action="print"><span aria-hidden="true">↓</span> Download scorecard</button></div>
+  <div class="profile-grid">
+    <aside class="profile-card glass-card reveal"><div class="profile-card-top"><span class="profile-avatar">${escapeHTML(initials(profile.name))}</span><span class="profile-card-mark">DRISHTI MEMBER</span></div><h2>${fullName}</h2><p class="email">${escapeHTML(profile.email)}</p><div class="profile-detail"><span>Degree</span><strong>${escapeHTML(profile.course||'Not added')}</strong></div><div class="profile-detail"><span>Branch</span><strong>${escapeHTML(profile.branch||'Not added')}</strong></div><div class="profile-detail"><span>Graduating</span><strong>${escapeHTML(profile.year||'—')}</strong></div><div class="profile-detail"><span>Sessions</span><strong>${attempts.length}</strong></div>${profile.goals?.length?`<div class="profile-goals"><span class="stat-label">TARGET ROLES</span><div>${profile.goals.map(goal=>`<span class="chip">${escapeHTML(goal)}</span>`).join('')}</div></div>`:''}</aside>
+    <div class="profile-main">
+      <section class="result-panel glass-card reveal"><div class="section-heading"><div><span class="eyebrow">THE SCORECARD</span><h2>Round by round.</h2></div>${current?`<span class="tag">${escapeHTML(current.dateLabel||'LATEST')}</span>`:''}</div><p class="result-caption">${current?`${escapeHTML(current.label)} · ${roundNames}`:'Your practice picture will come into focus after your first session.'}</p>${current?'<div class="chart-wrap"><canvas id="scoreChart" aria-label="Round-wise score chart"></canvas></div>':`<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>Your first score is waiting.</h3><p>Complete a drive or interview to see your strengths take shape.</p><button class="btn btn-primary" data-route="drive">Take your first drive <span>↗</span></button></div>`}</section>
+      ${feedback?`<section class="feedback-grid reveal"><article class="feedback-item"><span class="eyebrow">YOUR EDGE</span><p>${escapeHTML(feedback.strong)}</p></article><article class="feedback-item"><span class="eyebrow">NEXT FOCUS</span><p>${escapeHTML(feedback.growth)}</p></article><article class="feedback-item"><span class="eyebrow">A SMALL TIP</span><p>${escapeHTML(feedback.tip)}</p></article></section>`:''}
+    </div>
+  </div>
+  <section class="history glass-card reveal"><div class="history-head"><div><span class="eyebrow">EVERY REP COUNTS</span><h2>Attempt history</h2></div><span class="tag">${attempts.length} ${attempts.length===1?'session':'sessions'}</span></div><div class="history-filters" role="group" aria-label="Filter practice sessions">${[['all','All sessions'],['drive','Placement drives'],['interview','Interviews']].map(([value,label])=>`<button type="button" class="history-filter ${attemptFilter===value?'active':''}" data-action="filter-history" data-filter="${value}" aria-pressed="${attemptFilter===value}">${label}</button>`).join('')}</div><div class="history-list">${history||`<div class="empty-state compact-empty"><span class="empty-iris" aria-hidden="true"></span><h3>No sessions in this view.</h3><p>${attempts.length?'Try another filter to find a practice session.':'Your first practice session will appear here.'}</p>${attempts.length?'':'<button class="text-button" data-route="drive">Take your first drive ↗</button>'}</div>`}</div></section>
+  <p class="print-only small-muted">Generated locally by Drishti. Practice data is stored in this browser.</p>`;
+}
+function drawChart(){
+  const current=activeAttempt();
+  if(!current)return;
+  const labels=Object.values(current.rounds).map(row=>row.title);
+  const values=Object.values(current.rounds).map(row=>Math.round(row.percent));
+  const canvas=document.getElementById('scoreChart');
+  if(!canvas)return;
+  const styles=getComputedStyle(document.documentElement);
+  const textColor=styles.getPropertyValue('--muted').trim();
+  const gridColor=styles.getPropertyValue('--border').trim();
+  const palette=['#7c5cff','#ff6b35','#42c990','#7bb5ff'];
+  if(window.Chart){
+    if(chartInstance)chartInstance.destroy();
+    chartInstance=new Chart(canvas,{
+      type:'bar',
+      data:{labels,datasets:[{label:'Score (%)',data:values,backgroundColor:palette,borderRadius:9,maxBarThickness:52}]},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        animation:{duration:750,easing:'easeOutQuart'},
+        scales:{
+          y:{beginAtZero:true,max:100,ticks:{stepSize:25,color:textColor,font:{family:'JetBrains Mono',size:9}},grid:{color:gridColor}},
+          x:{ticks:{color:textColor,font:{family:'Inter',size:9}},grid:{display:false}}
+        },
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:context=>`${context.raw}%`}}}
+      }
+    });
+    return;
+  }
+  const context=canvas.getContext('2d');
+  const scale=devicePixelRatio||1;
+  canvas.width=canvas.clientWidth*scale;
+  canvas.height=canvas.clientHeight*scale;
+  context.scale(scale,scale);
+  const unit=canvas.clientWidth/labels.length;
+  labels.forEach((label,index)=>{
+    const barHeight=(values[index]/100)*(canvas.clientHeight-45);
+    context.fillStyle=palette[index%palette.length];
+    context.fillRect(index*unit+unit*.25,canvas.clientHeight-28-barHeight,unit*.5,barHeight);
+    context.fillStyle=textColor;
+    context.font='9px Inter';
+    context.textAlign='center';
+    context.fillText(label.slice(0,13),index*unit+unit/2,canvas.clientHeight-9);
+  });
+}
   function makeRun(mode,rounds,options={}){const sessionLength=options.sessionLength??20;run={mode,rounds:rounds.map(id=>({id,config:{...builder[id]}})),index:0,results:{},current:null,finished:false,startedAt:Date.now(),resume:options.resume??resumeText,sessionLength,sessionSeconds:sessionLength*60};setView(mode==='direct'?'room':'player')}
 function beginFullDrive(){const ids=['aptitude','cs','dsa','ai'].filter(id=>!builder[id].skip);if(!ids.length)return showToast('Choose at least one round to begin.');makeRun('drive',ids)}
 function beginInterviewOnly(){builder.ai.skip=false;write('drishti.builder',builder);makeRun('interview',[ 'ai' ])}
@@ -197,9 +363,9 @@ function renderAIInterview(item){
   const data=item.data,question=data.questions[data.position];
   if(!question)return `<section class="player-shell"><div class="round-complete"><div class="complete-mark">✓</div><h2>Interview practice complete.</h2><p>Your spoken practice has been recorded in this session.</p><button class="btn" data-action="finish-ai">See your result ↗</button></div></section>`;
   const speechAvailable='speechSynthesis'in window;
-  return `<section class="player-shell"><div class="player-head"><div><span class="eyebrow">Round ${run.index+1} of ${run.rounds.length} · Prompt ${data.position+1} of ${data.questions.length}</span><h1>AI Interview</h1></div><span class="tag">Local practice feedback</span></div><div class="progress-track"><span style="width:${(data.position+1)/data.questions.length*100}%"></span></div><article class="quiz-card"><span class="question-counter">TAKE A MOMENT. THEN ANSWER OUT LOUD.</span><h2 class="interview-question">${escapeHTML(question)}</h2><div class="waveform" id="waveform">${Array.from({length:25},()=>'<i></i>').join('')}</div><div style="display:flex;align-items:center;gap:12px"><button class="mic-control" data-action="listen-answer" aria-label="Start voice answer">●</button><span class="small-muted" id="speechStatus">${speechAvailable?'Tap the microphone to answer.':'Speech recognition is not available here. Type your answer below.'}</span></div><textarea class="field transcript-box" id="answerText" placeholder="Your answer transcript or typed response...">${escapeHTML(data.answers[data.position]?.text||'')}</textarea></article><div class="player-controls"><div class="right"><button class="btn secondary small" data-action="exit-session">Exit session</button><button class="btn secondary small" data-action="speak-question">↗ &nbsp;Hear question</button></div><button class="btn small" data-action="next-interview">${data.position<data.questions.length-1?'Save & next prompt →':'Finish interview ✓'}</button></div></section>`;
+  return `<section class="player-shell direct-practice-shell"><div class="player-head"><div><span class="eyebrow">ROUND ${run.index+1} / ${run.rounds.length} · PROMPT ${data.position+1} / ${data.questions.length}</span><h1>AI Interview</h1></div><div class="session-head-tools"><span class="tag ai-status" id="aiStatus"><i></i>Ready when you are</span><span class="timer timer-ring-label" id="roomTimer">${formatTime(run.sessionSeconds)}</span></div></div><div class="progress-track"><span style="width:${(data.position+1)/data.questions.length*100}%"></span></div><article class="quiz-card focus-question-card"><div class="focus-question-orbit" aria-hidden="true"><i></i><i></i><b>◉</b></div><span class="question-counter">TAKE A MOMENT. THEN ANSWER OUT LOUD.</span><h2 class="interview-question">${escapeHTML(question)}</h2><div class="waveform" id="waveform" aria-hidden="true">${Array.from({length:25},()=>'<i></i>').join('')}</div><div class="voice-controls"><button class="mic-control" data-action="listen-answer" aria-label="Start voice answer">●</button><span class="small-muted" id="speechStatus" role="status" aria-live="polite">${speechAvailable?'Tap the microphone to answer.':'Speech recognition is not available here. Type your answer below.'}</span></div><label class="sr-only" for="answerText">Your answer transcript or typed response</label><textarea class="field transcript-box" id="answerText" placeholder="Your answer transcript or typed response...">${escapeHTML(data.answers[data.position]?.text||'')}</textarea></article><div class="player-controls"><div class="right"><button class="btn secondary small" data-action="exit-session">Exit session</button><button class="btn secondary small" data-action="speak-question">↗ &nbsp;Hear question</button></div><button class="btn btn-primary" data-action="next-interview">${data.position<data.questions.length-1?'Save & next prompt →':'Finish interview ✓'}</button></div></section>`;
 }
-function renderRoom(){if(!run)return '<div class="empty-state"><h3>No active session</h3></div>';initializeRound();return `<section class="player-shell"><div class="page-heading"><div><span class="eyebrow">Direct interview · room ready</span><h1>Make yourself at home.</h1></div></div><div class="session-room"><div class="room-top"><span class="tag" style="background:#ffffff1a;color:white">LIVE PRACTICE</span><span class="timer" id="roomTimer">${formatTime(run.sessionSeconds)}</span></div><h1>Your interview starts now.</h1><p class="room-meta">${keywordList(run.resume).length?`Resume focus: ${keywordList(run.resume).map(escapeHTML).join(', ')}`:'General behavioral interview prompts'} · ${run.sessionLength} minute session</p><div class="room-actions"><button class="btn" data-action="begin-room-interview" ${run.sessionExpired?'disabled':''}>${run.sessionExpired?'Session expired':'Begin with first question ↗'}</button><button class="btn secondary small" data-action="exit-session">Exit session</button><span class="small-muted" style="color:#c6cbc5">Your camera and microphone are not recorded.</span></div></div></section>`}
+function renderRoom(){if(!run)return '<div class="empty-state"><span class="empty-iris" aria-hidden="true"></span><h3>No active session</h3></div>';initializeRound();return `<section class="player-shell direct-room-shell"><div class="page-heading reveal"><div><span class="eyebrow">THE REHEARSAL · ROOM CHECK COMPLETE</span><h1>Take a breath. <em>You’re ready.</em></h1><p>Your practice room is set. Start whenever it feels right.</p></div><div class="timer-ring"><span class="timer" id="roomTimer">${formatTime(run.sessionSeconds)}</span><small>MINUTES LEFT</small></div></div><div class="session-room"><div class="room-spotlight" aria-hidden="true"><i></i><i></i><b>◉</b></div><div class="room-top"><span class="tag live-practice-tag"><i></i> PRIVATE PRACTICE</span><span class="room-step-count">03 / 03 · PRACTICE</span></div><h2>Your next answer starts here.</h2><p class="room-meta">${keywordList(run.resume).length?`Resume focus: ${keywordList(run.resume).map(escapeHTML).join(', ')}`:'General behavioral interview prompts'} <span>·</span> ${run.sessionLength} minute session</p><div class="room-actions"><button class="btn btn-primary" data-action="begin-room-interview" ${run.sessionExpired?'disabled':''}>${run.sessionExpired?'Session expired':'Begin with first question'} <span>↗</span></button><button class="btn secondary" data-action="exit-session">Exit session</button></div><p class="room-privacy"><span>◈</span> Your camera and microphone are not recorded.</p></div></section>`}
 function renderFinalSummary(){const results=run.results||{};const keys=Object.keys(results);const score=keys.length?Math.round(keys.reduce((sum,key)=>sum+results[key].percent,0)/keys.length):0;return `<section class="player-shell"><div class="round-complete"><div class="complete-mark">✓</div><span class="eyebrow">Practice session complete</span><h2>That’s a strong rep.</h2><p>Your score: <strong>${score}%</strong> across ${keys.length} completed ${keys.length===1?'round':'rounds'}.</p><div class="dsa-prompt" style="text-align:left">${keys.map(key=>`<div class="summary-row" style="color:#62655f"><span>${escapeHTML(results[key].title)}</span><strong style="color:#1c1d1b">${Math.round(results[key].percent)}%</strong></div>`).join('')}</div><button class="btn" data-action="save-attempt">Save scorecard &amp; finish ↗</button></div></section>`}
 function formatTime(seconds){const safe=Math.max(0,seconds);return `${String(Math.floor(safe/60)).padStart(2,'0')}:${String(safe%60).padStart(2,'0')}`}
 function startRoundTimer(){if(!run||!currentRound())return;initializeRound();const item=currentRound();if(!item.data.seconds)return;timerInterval=setInterval(()=>{if(view!=='player'||!currentRound())return;item.data.seconds=Math.max(0,item.data.seconds-1);const display=document.getElementById('roundTimer');if(display){display.textContent=formatTime(item.data.seconds);display.classList.toggle('warning',item.data.seconds<60)}if(item.data.seconds===0){clearInterval(timerInterval);showToast('Time is up. Your round is being submitted.');if(item.id==='aptitude'||item.id==='cs')finishQuiz();else render()}},1000)}
@@ -220,9 +386,10 @@ function stopVoiceInput({updateUI=false}={}){
   }else speechRecognitionStopping=false;
   if('speechSynthesis'in window)window.speechSynthesis.cancel();
   if(updateUI){
-    const status=document.getElementById('speechStatus'),wave=document.getElementById('waveform'),button=document.querySelector('[data-action="listen-answer"]');
+    const status=document.getElementById('speechStatus'),wave=document.getElementById('waveform'),button=document.querySelector('[data-action="listen-answer"]'),aiStatus=document.getElementById('aiStatus');
     if(status)status.textContent='Microphone stopped. You can edit your answer or start again.';
     if(wave)wave.classList.remove('active');
+    aiStatus?.classList.remove('is-listening');
     if(button){button.classList.remove('listening');button.setAttribute('aria-label','Start voice answer');button.textContent='●'}
   }
 }
@@ -234,8 +401,8 @@ function beginSpeechRecognition(){
     const recognition=new SpeechRecognition();
     speechRecognition=recognition;
     recognition.lang='en-US';recognition.interimResults=true;recognition.continuous=true;
-    const item=currentRound(),data=item.data,status=document.getElementById('speechStatus'),wave=document.getElementById('waveform'),button=document.querySelector('[data-action="listen-answer"]');
-    recognition.onstart=()=>{if(speechRecognition!==recognition)return;if(status)status.textContent='Listening… speak naturally.';wave?.classList.add('active');if(button){button.classList.add('listening');button.setAttribute('aria-label','Stop voice answer');button.textContent='■'}};
+    const item=currentRound(),data=item.data,status=document.getElementById('speechStatus'),wave=document.getElementById('waveform'),button=document.querySelector('[data-action="listen-answer"]'),aiStatus=document.getElementById('aiStatus');
+    recognition.onstart=()=>{if(speechRecognition!==recognition)return;if(status)status.textContent='Listening… speak naturally.';wave?.classList.add('active');aiStatus?.classList.add('is-listening');if(button){button.classList.add('listening');button.setAttribute('aria-label','Stop voice answer');button.textContent='■'}};
     recognition.onresult=event=>{
       if(speechRecognition!==recognition)return;
       const finalText=Array.from(event.results).filter(result=>result.isFinal).map(result=>result[0].transcript.trim()).filter(Boolean).join(' ');
@@ -248,6 +415,7 @@ function beginSpeechRecognition(){
       speechRecognitionStopping=false;
       if(status)status.textContent='Mic unavailable. You can type your answer or try again.';
       wave?.classList.remove('active');
+      aiStatus?.classList.remove('is-listening');
       if(button){button.classList.remove('listening');button.setAttribute('aria-label','Start voice answer');button.textContent='●'}
     };
     recognition.onend=()=>{
@@ -255,6 +423,7 @@ function beginSpeechRecognition(){
       speechRecognitionStopping=false;
       if(status)status.textContent='Answer captured. You can add or edit the transcript.';
       wave?.classList.remove('active');
+      aiStatus?.classList.remove('is-listening');
       if(button){button.classList.remove('listening');button.setAttribute('aria-label','Start voice answer');button.textContent='●'}
     };
     recognition.start();
@@ -264,9 +433,12 @@ function speakCurrentQuestion(){if(!('speechSynthesis'in window))return showToas
 function updateDeviceStatus(state,message){
   const status=document.getElementById('deviceStatus');
   if(status){status.textContent=message;status.className=`check-status ${state==='success'?'success':state==='fail'?'fail':''}`}
+  const meter=document.querySelector('.mic-level-meter');
+  if(meter)meter.dataset.state=state;
   document.querySelectorAll('.device-indicator').forEach(indicator=>{
     indicator.classList.toggle('ready',state==='success');
     indicator.classList.toggle('unavailable',state==='fail');
+    indicator.classList.toggle('checking',state==='checking');
     const label=indicator.querySelector('.device-state');
     if(label)label.textContent=state==='success'?'Ready':state==='checking'?'Checking…':state==='fail'?'Unavailable':'Not checked';
   });
@@ -298,39 +470,250 @@ async function handleResumeFile(file){
   if(box)box.value=resumeText;
   write(KEYS.resume,resumeText);
   if(resumeText)showToast('Resume text loaded locally.');
+  if(view==='direct')render();
 }
-document.getElementById('authModeToggle').addEventListener('click',()=>{
-  authMode=authMode==='signup'?'login':'signup';
+const authForm=document.getElementById('authForm');
+const authError=document.getElementById('authError');
+let authStep=1;
+const authChoices={
+  studentCourse:['B.Tech','B.E.','B.Sc.','BCA','M.Tech','M.E.','M.Sc.','MCA','MBA','Other'],
+  studentBranch:['Computer Science','Information Technology','Electronics & Communication','Electrical Engineering','Mechanical Engineering','Civil Engineering','Data Science','Other']
+};
+authChoices.gradYear=Array.from({length:8},(_,index)=>String(new Date().getFullYear()+index));
+function renderAuthStep(){
   const isLogin=authMode==='login';
-  document.querySelectorAll('[data-signup-only]').forEach(field=>{field.classList.toggle('hidden',isLogin);field.querySelector('input,select').required=!isLogin});
+  document.querySelectorAll('.auth-step').forEach(section=>{
+    const active=isLogin?section.dataset.step==='1':Number(section.dataset.step)===authStep;
+    section.classList.toggle('active',active);
+    section.inert=!active;
+    section.setAttribute('aria-hidden',String(!active));
+  });
+  document.getElementById('stepper').classList.toggle('hidden',isLogin);
+  document.getElementById('loginOptions').classList.toggle('hidden',!isLogin);
+  document.getElementById('localAuthNote').classList.toggle('hidden',!isLogin);
+  document.getElementById('backButton').classList.toggle('hidden',isLogin||authStep===1);
+  document.getElementById('stepProgress').style.width=`${isLogin?100:((authStep-1)/2)*100}%`;
+  document.querySelectorAll('[data-step-label]').forEach(label=>{
+    const step=Number(label.dataset.stepLabel);
+    label.classList.toggle('active',!isLogin&&step===authStep);
+    label.classList.toggle('complete',!isLogin&&step<authStep);
+  });
+  document.getElementById('submitLabel').textContent=isLogin?'Open my workspace':authStep===3?'Create my workspace':'Continue';
+  document.getElementById('authSubmit').classList.toggle('is-final',!isLogin&&authStep===3);
+}
+function setAuthMode(mode){
+  authMode=mode;
+  authStep=1;
+  document.getElementById('authSubmit').classList.remove('is-loading');
+  document.getElementById('authSubmit').disabled=false;
+  document.querySelector('.success-check')?.remove();
+  document.getElementById('successBurst').classList.remove('celebrate');
+  const isLogin=mode==='login';
+  document.getElementById('authHeading').innerHTML=isLogin?'Good to <em>see</em> you,<br>future you.':'Interviews ko <em>face</em> karo,<br>darr ko nahi.';
+  document.getElementById('authDescription').textContent=isLogin?'Your next confident answer is just around the corner. Pick up where your practice left off.':'Practice the moment before it matters. Your first confident answer starts here.';
   document.getElementById('authPrompt').textContent=isLogin?'New to Drishti?':'Already have a workspace?';
   document.getElementById('authModeToggle').textContent=isLogin?'Create an account':'Log in';
-  document.querySelector('#authForm button[type="submit"]').textContent=isLogin?'Log in to your workspace':'Create my workspace';
-  document.getElementById('authError').textContent='';
-});
-document.getElementById('authForm').addEventListener('submit',event=>{
-  event.preventDefault();
-  const form=new FormData(event.currentTarget),email=String(form.get('email')).trim();
-  if(authMode==='login'){
-    const savedProfile=read(KEYS.profile,null);
-    if(!savedProfile||savedProfile.email.toLowerCase()!==email.toLowerCase()){document.getElementById('authError').textContent='No local workspace matches that email. Create an account on this device first.';return}
-    profile=savedProfile;
-  }else{
-    profile={name:String(form.get('name')).trim(),email,course:String(form.get('course')).trim(),branch:String(form.get('branch')).trim(),year:String(form.get('year'))};
-    if(Object.values(profile).some(value=>!value)){document.getElementById('authError').textContent='Please complete every field.';return}
-    write(KEYS.profile,profile);
+  document.getElementById('googleLabel').textContent=isLogin?'Continue with Google':'Continue with Google';
+  document.getElementById('authTrust').innerHTML=isLogin?'<span aria-hidden="true">✦</span> Your progress is saved on this device.':'<span aria-hidden="true">✦</span> Free to start. No spam. <span class="trust-divider">·</span> Your progress stays on this device.';
+  document.getElementById('stageCaption').classList.toggle('hidden',isLogin);
+  document.getElementById('loginStageCard').classList.toggle('hidden',!isLogin);
+  document.getElementById('authArt').classList.toggle('is-login',isLogin);
+  document.querySelectorAll('[data-signup-only]').forEach(field=>{
+    field.classList.toggle('hidden',isLogin);
+    const input=field.querySelector('input');
+    input.required=!isLogin;
+  });
+  document.getElementById('studentPassword').setAttribute('autocomplete',isLogin?'current-password':'new-password');
+  document.querySelector('.password-strength').classList.toggle('hidden',isLogin);
+  document.getElementById('studentPassword').setAttribute('minlength',isLogin?'1':'8');
+  document.getElementById('studentPassword').setAttribute('aria-label',isLogin?'Password':'Create a password');
+  document.querySelectorAll('[data-step="2"],[data-step="3"]').forEach(section=>section.classList.toggle('hidden',isLogin));
+  authError.textContent='';
+  authForm.classList.remove('has-error');
+  renderAuthStep();
+}
+function validateAuthStep(){
+  authError.textContent='';
+  authForm.classList.remove('has-error');
+  const section=authMode==='login'?document.querySelector('[data-step="1"]'):document.querySelector(`[data-step="${authStep}"]`);
+  const requiredInputs=[...section.querySelectorAll('input[required]')].filter(input=>input.type!=='checkbox');
+  let firstInvalid=null;
+  for(const input of requiredInputs){
+    const invalid=!input.checkValidity()||!input.value.trim();
+    input.setAttribute('aria-invalid',String(invalid));
+    const errorId=input.id==='studentName'?'nameError':input.id==='studentEmail'?'emailError':null;
+    if(errorId)document.getElementById(errorId).textContent=invalid?(input.validity.typeMismatch?'Please enter a valid email address.':input.id==='studentName'?'Please enter your name.':'This field is required.'): '';
+    if(invalid&&!firstInvalid)firstInvalid=input;
   }
+  if(firstInvalid){
+    authError.textContent=firstInvalid.id==='studentPassword'&&firstInvalid.validity.tooShort?'Use at least 8 characters for your password.':'A couple of details need your attention.';
+    firstInvalid.focus();
+    return false;
+  }
+  if(authMode==='signup'&&authStep===3&&!document.getElementById('termsAccepted').checked){
+    authError.textContent='Please agree to the terms to create your local profile.';
+    document.getElementById('termsAccepted').focus();
+    return false;
+  }
+  return true;
+}
+function enterWorkspace(nextProfile){
+  profile=nextProfile;
+  write(KEYS.profile,profile);
   write(KEYS.active,true);
   setView('overview');
+}
+for(const [id,choices] of Object.entries(authChoices)){
+  const field=document.getElementById(id).closest('.field');
+  const list=field.querySelector('.select-options');
+  list.innerHTML=choices.map(choice=>`<button type="button" class="select-option" role="option" aria-selected="false" tabindex="-1" data-value="${escapeHTML(choice)}">${escapeHTML(choice)}</button>`).join('');
+}
+function closeAuthSelects(){
+  document.querySelectorAll('.custom-select[aria-expanded="true"]').forEach(button=>{
+    button.setAttribute('aria-expanded','false');
+    button.closest('.field').querySelector('.select-options').hidden=true;
+  });
+}
+document.getElementById('authModeToggle').addEventListener('click',()=>setAuthMode(authMode==='signup'?'login':'signup'));
+document.getElementById('backButton').addEventListener('click',()=>{if(authStep>1){authStep--;authError.textContent='';renderAuthStep()}});
+document.querySelectorAll('.custom-select').forEach(button=>button.addEventListener('click',()=>{
+  const isOpen=button.getAttribute('aria-expanded')==='true';
+  closeAuthSelects();
+  if(isOpen)return;
+  button.setAttribute('aria-expanded','true');
+  const list=button.closest('.field').querySelector('.select-options');
+  list.hidden=false;
+  list.querySelector('.select-option')?.focus();
+}));
+document.addEventListener('click',event=>{
+  const option=event.target.closest('.select-option');
+  if(option){
+    const list=option.closest('.select-options');
+    const field=option.closest('.field');
+    const button=field.querySelector('.custom-select');
+    const input=document.getElementById(button.dataset.select);
+    input.value=option.dataset.value;
+    document.getElementById(`${input.id==='studentCourse'?'degree':input.id==='studentBranch'?'branch':'year'}Label`).textContent=option.dataset.value;
+    list.querySelectorAll('.select-option').forEach(item=>item.setAttribute('aria-selected',String(item===option)));
+    button.classList.add('has-value');
+    closeAuthSelects();
+    button.focus();
+    return;
+  }
+  if(!event.target.closest('.field'))closeAuthSelects();
 });
+document.addEventListener('keydown',event=>{
+  const option=event.target.closest('.select-option');
+  if(!option)return;
+  const options=[...option.parentElement.querySelectorAll('.select-option')];
+  const index=options.indexOf(option);
+  const next=event.key==='ArrowDown'?options[Math.min(index+1,options.length-1)]:event.key==='ArrowUp'?options[Math.max(index-1,0)]:event.key==='Home'?options[0]:event.key==='End'?options[options.length-1]:null;
+  if(next){event.preventDefault();next.focus()}
+  if(event.key==='Escape'){event.preventDefault();closeAuthSelects();option.closest('.field').querySelector('.custom-select').focus()}
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();option.click()}
+});
+document.querySelectorAll('[data-password-toggle]').forEach(button=>button.addEventListener('click',()=>{
+  const input=document.getElementById(button.dataset.passwordToggle);
+  const show=input.type==='password';
+  input.type=show?'text':'password';
+  button.textContent=show?'Hide':'Show';
+  button.setAttribute('aria-label',show?'Hide password':'Show password');
+}));
+document.getElementById('studentPassword').addEventListener('input',event=>{
+  const value=event.currentTarget.value;
+  const score=[value.length>=8,/[A-Z]/.test(value),/[0-9]/.test(value),/[^A-Za-z0-9]/.test(value)].filter(Boolean).length;
+  const labels=['Use 8+ characters','Could be stronger','Getting stronger','Strong password','Excellent password'];
+  document.getElementById('strengthLabel').textContent=value?labels[score]:labels[0];
+  document.querySelector('.strength-track').dataset.strength=String(score);
+});
+const authSubmit=document.getElementById('authSubmit');
+authSubmit.addEventListener('pointermove',event=>{
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||authSubmit.disabled)return;
+  const bounds=authSubmit.getBoundingClientRect();
+  authSubmit.style.setProperty('--magnetic-x',`${((event.clientX-bounds.left)/bounds.width-.5)*4}px`);
+  authSubmit.style.setProperty('--magnetic-y',`${((event.clientY-bounds.top)/bounds.height-.5)*4}px`);
+});
+authSubmit.addEventListener('pointerleave',()=>{
+  authSubmit.style.setProperty('--magnetic-x','0px');
+  authSubmit.style.setProperty('--magnetic-y','0px');
+});
+const savedTheme=localStorage.getItem('drishti.authTheme');
+if(savedTheme)document.documentElement.dataset.theme=savedTheme;
+function currentTheme(){return document.documentElement.dataset.theme||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+function updateThemeControls(){
+  const next=currentTheme()==='dark'?'light':'dark';
+  document.querySelectorAll('[data-theme-toggle]').forEach(button=>button.setAttribute('aria-label',`Switch to ${next} theme`));
+}
+document.querySelectorAll('[data-theme-toggle]').forEach(button=>button.addEventListener('click',()=>{
+  const next=currentTheme()==='dark'?'light':'dark';
+  document.documentElement.dataset.theme=next;
+  localStorage.setItem('drishti.authTheme',next);
+  updateThemeControls();
+}));
+const colorScheme=window.matchMedia('(prefers-color-scheme: dark)');
+colorScheme.addEventListener?.('change',()=>{if(!localStorage.getItem('drishti.authTheme'))updateThemeControls()});
+updateThemeControls();
+window.addEventListener('resize',updateNavIndicator);
+document.getElementById('googleAuth').addEventListener('click',()=>showToast('Google sign-in is not connected. Use your local workspace instead.'));
+document.getElementById('forgotPassword').addEventListener('click',()=>showToast('This local-only app does not store or reset passwords.'));
+authForm.addEventListener('submit',event=>{
+  event.preventDefault();
+  if(!validateAuthStep()){
+    authForm.classList.add('has-error');
+    return;
+  }
+  const form=new FormData(authForm),email=String(form.get('email')).trim();
+  if(authMode==='login'){
+    const savedProfile=read(KEYS.profile,null);
+    if(!savedProfile||String(savedProfile.email||'').toLowerCase()!==email.toLowerCase()){
+      authError.textContent='No local workspace matches that email. Create an account on this device first.';
+      authForm.classList.add('has-error');
+      document.getElementById('studentEmail').focus();
+      return;
+    }
+    document.getElementById('authSubmit').classList.add('is-loading');
+    document.getElementById('authSubmit').disabled=true;
+    document.getElementById('submitLabel').textContent='Opening your workspace…';
+    setTimeout(()=>enterWorkspace(savedProfile),550);
+    return;
+  }
+  if(authStep<3){
+    authStep++;
+    renderAuthStep();
+    document.querySelector(`[data-step="${authStep}"]`).querySelector('button.custom-select,input:not([type="hidden"]),button')?.focus();
+    return;
+  }
+  const goals=form.getAll('goals');
+  const newProfile={
+    name:String(form.get('name')).trim(),
+    email,
+    course:String(form.get('course')).trim(),
+    branch:String(form.get('branch')).trim(),
+    year:String(form.get('year')),
+    goals,
+    companies:String(form.get('companies')||'').trim()
+  };
+  if([newProfile.name,newProfile.email,newProfile.course,newProfile.branch,newProfile.year].some(value=>!value)){
+    authError.textContent='Please complete your name, email, degree, branch, and graduation year.';
+    return;
+  }
+  document.getElementById('authSubmit').classList.add('is-loading');
+  document.getElementById('authSubmit').disabled=true;
+  document.getElementById('successBurst').classList.add('celebrate');
+  document.getElementById('submitLabel').textContent='You’re all set!';
+  document.getElementById('submitLabel').insertAdjacentHTML('beforebegin','<span class="success-check" aria-hidden="true">✓</span>');
+  setTimeout(()=>enterWorkspace(newProfile),850);
+});
+setAuthMode('signup');
 document.addEventListener('click',async event=>{
+  if(!event.target.closest('.user-menu'))document.querySelectorAll('.user-menu[open]').forEach(menu=>menu.open=false);
   const route=event.target.closest('[data-route]');
   if(route){event.preventDefault();setView(route.dataset.route);return}
   const button=event.target.closest('[data-action]');
   if(!button)return;
   const action=button.dataset.action;
   switch(action){
-    case'logout':stopVoiceInput();write(KEYS.active,false);profile=read(KEYS.profile,null);run=null;setView('overview');break;
+    case'logout':stopVoiceInput();write(KEYS.active,false);profile=read(KEYS.profile,null);run=null;setAuthMode('login');setView('overview');break;
     case'start-full':setView('drive');break;
     case'start-interview':beginInterviewOnly();break;
     case'toggle-skip':{const id=button.dataset.round;builder[id].skip=!builder[id].skip;write('drishti.builder',builder);render();break}
@@ -343,6 +726,7 @@ document.addEventListener('click',async event=>{
     case'submit-quiz':finishQuiz();break;
     case'submit-dsa':{const data=currentRound().data;data.code=document.getElementById('codeEditor').value.trim();if(!data.code){showToast('Add a solution before submitting.');return}data.submitted=true;render();break}
     case'assess-dsa':currentRound().data.assessments[currentRound().data.position]=Number(button.dataset.value);render();break;
+    case'filter-history':attemptFilter=button.dataset.filter;render();break;
     case'finish-dsa':{
       const data=currentRound().data;
       if(data.position<data.tasks.length-1){data.position++;data.submitted=false;data.code='';render();break}
@@ -356,6 +740,15 @@ document.addEventListener('click',async event=>{
     case'finish-ai':finishAI();break;
     case'save-attempt':saveAttempt();break;
     case'device-check':await checkDevices();break;
+    case'remove-resume-file':{
+      resumeFileLabel='No file selected';
+      write('drishti.resumeFileLabel',resumeFileLabel);
+      const input=document.getElementById('resumeFile');
+      if(input)input.value='';
+      render();
+      showToast('Resume file removed. Your story text stays in your draft.');
+      break
+    }
     case'enter-room':{
       resumeText=document.getElementById('resumeText').value.trim().slice(0,30000);
       write(KEYS.resume,resumeText);
@@ -365,7 +758,41 @@ document.addEventListener('click',async event=>{
       break
     }
     case'begin-room-interview':setView('player');break;
-    case'print':window.print();break;
+    case'print':{
+      const label=button.innerHTML;
+      button.disabled=true;
+      button.setAttribute('aria-busy','true');
+      button.innerHTML='<span class="button-spinner" aria-hidden="true"></span> Preparing scorecard…';
+      requestAnimationFrame(()=>{
+        try{window.print()}
+        finally{button.innerHTML=label;button.disabled=false;button.removeAttribute('aria-busy')}
+      });
+      break
+    }
+  }
+});
+document.addEventListener('dragover',event=>{
+  const dropzone=event.target.closest('.resume-drop');
+  if(!dropzone)return;
+  event.preventDefault();
+  dropzone.classList.add('is-dragging');
+});
+document.addEventListener('dragleave',event=>{
+  const dropzone=event.target.closest('.resume-drop');
+  if(dropzone&&!dropzone.contains(event.relatedTarget))dropzone.classList.remove('is-dragging');
+});
+document.addEventListener('drop',event=>{
+  const dropzone=event.target.closest('.resume-drop');
+  if(!dropzone)return;
+  event.preventDefault();
+  dropzone.classList.remove('is-dragging');
+  handleResumeFile(event.dataTransfer?.files?.[0]);
+});
+document.addEventListener('keydown',event=>{
+  const dropzone=event.target.closest('.resume-drop');
+  if(dropzone&&event.target===dropzone&&(event.key==='Enter'||event.key===' ')){
+    event.preventDefault();
+    dropzone.querySelector('input[type="file"]')?.click();
   }
 });
 document.addEventListener('change',event=>{const target=event.target;if(target.matches('[data-config]')){const id=target.dataset.round,key=target.dataset.config;builder[id][key]=key==='count'?Number(target.value):target.value;write('drishti.builder',builder);render()}if(target.id==='resumeFile')handleResumeFile(target.files?.[0]);if(target.id==='resumeText'){resumeText=target.value.slice(0,30000);write(KEYS.resume,resumeText)}});
